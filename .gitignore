@@ -1,0 +1,48 @@
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+__pycache__/
+*.pyc
+.venv/
+
+# Local settings and secrets
+.env
+.env.*
+.claude/settings.local.json
+
+# Editors and operating systems
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Media and local datasets (bring your own)
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.m4a
+*.mp3
+*.wav
+data/
+# ...except the small sample video, so the published app can be tried at once
+!prototype/sample/sample.mp4
+
+
+# Exported play logs
+*.results.json
+
+# Generated offline cache (npm run pwa)
+prototype/sw.js
+
+# Browser test output and screenshots
+prototype/e2e/.output/
+prototype/e2e/media/
+prototype/shots/
+playwright-report/
+test-results/

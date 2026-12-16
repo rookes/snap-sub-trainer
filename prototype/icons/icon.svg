@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Snap Sub Trainer: a vermilion brush stroke under a subtitle line, on ink. -->
+  <rect width="512" height="512" rx="96" fill="#1c1b19"/>
+  <path d="M70 318 C150 290 260 282 440 300 C452 302 456 318 444 322 C300 350 180 352 78 344 C60 342 56 322 70 318 Z" fill="#c8372d"/>
+  <rect x="112" y="200" width="288" height="36" rx="18" fill="#f5f1e8"/>
+  <rect x="160" y="252" width="192" height="24" rx="12" fill="#f5f1e8" opacity=".7"/>
+</svg>

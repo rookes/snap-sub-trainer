@@ -1,0 +1,150 @@
+/* Layout of the prototype's screens. Colors and fonts come from the theme (themes/ink/theme.css);
+   the plain values below are used only when no theme is loaded. Subtitle appearance comes from
+   the --sub-* variables. */
+:where(:root) {
+  --bg: #15171c; --panel: #1f2229; --line: #343844; --text: #e9eaee; --muted: #9aa0ad;
+  --accent: #5aa9ff; --on-accent: #0b1220; --good: #4cc38a; --bad: #ff6b6b; --warn: #f0b429; --on-video: #5aa9ff;
+  --font-ui: system-ui, "Noto Sans HK", "Microsoft JhengHei", sans-serif; --font-head: var(--font-ui); --radius: 6px;
+}
+:root {
+  /* Subtitle appearance; set from the "Subtitle style" panel. */
+  --sub-font: system-ui, sans-serif; --sub-size: 3.4; --sub-color: #fff;
+  --sub-bg: rgba(0, 0, 0, .6); --sub-shadow: none; --sub-top: auto; --sub-bottom: 6%;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font-ui); }
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+h1, h2 { font-family: var(--font-head); font-weight: 600; }
+h1 { position: relative; display: inline-block; font-size: 26px; margin: 0 0 4px; padding: 0 8px; }
+h1 > span { position: relative; } /* above the theme's brush stroke */
+h2 { font-size: 18px; margin: 24px 0 8px; }
+.muted { color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-top: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }
+p { margin: 0 0 10px; }
+/* The file picker is a large button; the browser's own control stays hidden but usable. */
+.filePick { position: relative; display: inline-block; vertical-align: top; }
+.trySample { min-height: 48px; float: right; margin-left: 8px; }
+.filePick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.filePick .button { display: inline-block; padding: 12px 18px; min-height: 48px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.filePick:focus-within .button { outline: 3px solid var(--text); outline-offset: 2px; }
+label { display: block; }
+label > span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+input[type=number], select, input[type=text] { width: 100%; padding: 7px 9px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; }
+input[type=range] { width: 100%; }
+.checks label { display: inline-flex; gap: 6px; align-items: center; margin-right: 16px; }
+button { font: inherit; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--muted); background: var(--bg); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+[hidden] { display: none !important; }
+ul.files { margin: 8px 0 0; padding-left: 18px; }
+summary { cursor: pointer; font-weight: 600; }
+
+/* Video and subtitles */
+.stage { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; container-type: inline-size; }
+.stage video { width: 100%; height: 100%; display: block; }
+.stage .blank { position: absolute; inset: 0; display: grid; place-items: center; color: #9a9a9a; }
+.subtitle { position: absolute; left: 0; right: 0; top: var(--sub-top); bottom: var(--sub-bottom); text-align: center; padding: 0 4%; pointer-events: none; }
+.subtitle .text {
+  display: inline-block; pointer-events: auto; white-space: pre-wrap; cursor: pointer; outline: none;
+  font-family: var(--sub-font); font-size: calc(var(--sub-size) * 1cqw); line-height: 1.35; color: var(--sub-color);
+  background: var(--sub-bg); text-shadow: var(--sub-shadow); padding: .08em .4em; border-radius: .2em;
+}
+/* Hide an empty line, but never while it is being edited: clearing it to retype must keep focus. */
+.stage:not(.editing) .subtitle .text:empty { display: none; }
+.editing .subtitle .text:empty { min-width: 1em; min-height: 1.35em; }
+.editing .subtitle .text { cursor: text; box-shadow: 0 0 0 2px var(--on-video); caret-color: var(--on-video); }
+.locked .subtitle .text { cursor: default; box-shadow: 0 0 0 2px var(--good); }
+.ch.answer { background: color-mix(in srgb, var(--good) 55%, transparent); border-radius: 3px; }
+/* When the theme draws a stroke behind a caught line, the box and outline fade away. */
+.subtitle.inked .text { background: transparent; box-shadow: none; transition: background .2s; }
+.subtitle.inked .ch.answer { background: rgba(255, 255, 255, .22); }
+.preview { margin-top: 12px; max-width: 520px; }
+
+/* Play screen. Designed for a phone in portrait first: the counter and score above the video,
+   a thumb-sized control bar below it. */
+body.playing .intro { display: none; }
+.hud { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.clipCounter { font-size: 18px; font-weight: 700; }
+.fileLabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.score { font-size: 18px; font-weight: 700; }
+.hudButtons { display: flex; gap: 6px; }
+.hudButtons button { padding: 6px 10px; min-height: 40px; }
+.stage { touch-action: pan-y; } /* sideways swipes on the video jump between lines */
+.bar { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 8px; margin-top: 10px; }
+.bar button { min-height: 48px; font-size: 17px; }
+.bar .wide { grid-column: 1 / -1; }
+.controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.toast { min-height: 24px; font-weight: 600; margin-top: 8px; }
+.toast.good { color: var(--good); } .toast.bad { color: var(--bad); } .toast.info { color: var(--warn); }
+.answer { margin-top: 4px; font-size: 17px; }
+.strip { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 10px; }
+.strip button { padding: 2px 0; min-width: 30px; font-size: 12px; border-radius: 4px; }
+.strip button.current { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.strip button.unreached { opacity: .45; }
+/* The theme may supply brush marks for these; otherwise they are tinted. */
+.strip button.caught { background: var(--mark-caught, color-mix(in srgb, var(--good) 30%, transparent)) center / 100% 100% no-repeat; }
+.strip button.missed { background: var(--mark-missed, color-mix(in srgb, var(--bad) 30%, transparent)) center / 100% 100% no-repeat; }
+.strip button.caught, .strip button.missed { color: var(--text); }
+.keys { font-size: 13px; margin-top: 6px; }
+@media (hover: none) and (pointer: coarse) { .keys { display: none; } }
+
+/* Narrow screens: less padding, so the video gets the whole width, and a Start button that
+   stays at the bottom of the screen. */
+@media (max-width: 600px) {
+  main { padding: 12px 10px 40px; }
+  body.playing main { padding-top: 6px; }
+  .panel { padding: 12px; }
+  .startBar { position: sticky; bottom: 0; z-index: 2; margin: 16px -10px 0; padding: 10px; background: var(--bg); border-top: 1px solid var(--line); }
+  .startBar #start { flex: 1; min-height: 48px; font-size: 17px; }
+}
+
+/* Phones in landscape (and fullscreen): the video fills the height; the rest is a side column. */
+@media (orientation: landscape) and (max-height: 600px) {
+  body.playing main { max-width: none; padding: 0; }
+  #play:not([hidden]) { display: grid; grid-template-columns: auto minmax(170px, 1fr); grid-template-rows: auto 1fr; height: 100dvh; }
+  #play .stage { grid-column: 1; grid-row: 1 / span 2; height: 100dvh; width: auto; max-width: calc(100vw - 170px); border-radius: 0; }
+  #play .hud { grid-column: 2; margin: 0; padding: 8px 10px 0; }
+  #play .hudButtons { width: 100%; }
+  #play .hudButtons button { flex: 1; padding: 4px; }
+  #play .side { grid-column: 2; overflow-y: auto; padding: 0 10px 10px; }
+  #play .bar { gap: 6px; }
+  #play .bar button { min-height: 44px; min-width: 0; padding: 4px; }
+  #play .toast, #play .answer { font-size: 13px; }
+  #play .fileLabel { display: none; }
+  #play .strip, body.playing #appearance { display: none; }
+}
+#play:fullscreen { background: var(--bg); }
+
+/* On-screen keypad: candidates on top, then tones, letters and a bottom row. */
+.keypad { margin-top: 8px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.keypad .candidates { display: flex; align-items: center; gap: 4px; min-height: 48px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.keypad .preedit { color: var(--accent); padding: 0 6px; font-family: ui-monospace, monospace; }
+.keypad .cand { min-height: 44px; min-width: 44px; font-size: 20px; padding: 4px 10px; background: none; border: 0; }
+.keypad .row { display: flex; gap: 4px; margin-bottom: 4px; }
+.keypad .key { flex: 1; min-width: 0; min-height: 44px; padding: 0; font-size: 18px; }
+.keypad .tone { background: var(--panel); color: var(--muted); }
+.keypad .wide { flex: 1.6; font-size: 15px; }
+.keypad .space { flex: 4; }
+body.keypadOpen #submit { display: none; } /* the keypad has its own Submit key */
+/* In landscape the keypad covers the lower part of the video, so the subtitle moves to the top.
+   The side column keeps a fixed width and stays usable. */
+@media (orientation: landscape) and (max-height: 600px) {
+  body.keypadOpen #play:not([hidden]) { grid-template-columns: minmax(0, 1fr) 190px; }
+  body.keypadOpen #play .stage { width: 100%; max-width: none; }
+  body.keypadOpen .keypad { position: fixed; left: 0; right: 190px; bottom: 0; z-index: 5; margin: 0; padding: 4px 8px; background: var(--bg); border-top: 1px solid var(--line); }
+  body.keypadOpen .keypad .candidates { min-height: 40px; }
+  body.keypadOpen .keypad .key, body.keypadOpen .keypad .cand { min-height: 34px; }
+  body.keypadOpen #stage { --sub-top: 3%; --sub-bottom: auto; }
+}
+
+/* Results */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+.stat b { display: block; font-size: 22px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+.caught { color: var(--good); } .missed, .false-alarm, .wrong-spot { color: var(--bad); }
+.scroll { overflow-x: auto; }

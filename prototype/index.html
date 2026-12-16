@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Snap Sub Trainer (prototype)</title>
+<meta name="theme-color" content="#f5f1e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1b19" media="(prefers-color-scheme: dark)">
+<meta name="description" content="A game for getting faster at proofreading subtitles.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<!-- The theme: colors, fonts, brush strokes and sounds. Remove these two lines to play without one. -->
+<link rel="stylesheet" href="themes/ink/theme.css">
+<script type="module" src="themes/ink/fx.js"></script>
+<link rel="stylesheet" href="ui/app.css">
+</head>
+<body>
+<main>
+  <header class="intro">
+    <h1><span>Snap Sub Trainer</span></h1>
+    <div class="muted">Prototype. Spot the planted typos while the clip plays.</div>
+    <button id="install" hidden>Install app</button>
+  </header>
+
+  <!-- Setup -->
+  <section id="setup">
+    <div class="panel" id="dropZone">
+      <p class="muted" id="filesHelp">Add videos and subtitles (.srt or .vtt), all at once or one at a time, or drop them here. Each subtitle file is paired with a video, and you can change the pairing below. Subtitles without a video play over a blank screen.</p>
+      <button id="trySample" class="trySample">Try the sample</button>
+      <label class="filePick">
+        <input id="files" type="file" multiple accept="video/*,.srt,.vtt,.mkv" aria-describedby="filesHelp">
+        <span class="button">Add videos and subtitles</span>
+      </label>
+      <ul id="fileList" class="files muted"></ul>
+      <button id="clearFiles" hidden>Clear files</button>
+    </div>
+    <div class="panel grid">
+      <label><span>Language pack</span><select id="pack"></select></label>
+      <label><span>Clips</span><input id="clips" type="number" min="1" max="50" value="5"></label>
+      <label><span>Shortest clip (seconds)</span><input id="minSeconds" type="number" min="5" max="600" value="20"></label>
+      <label><span>Longest clip (seconds)</span><input id="maxSeconds" type="number" min="5" max="600" value="60"></label>
+      <label><span>Typo rate: share of lines with a typo (%)</span><input id="typoRate" type="number" min="0" max="100" value="25"></label>
+      <label><span>Target difficulty</span>
+        <select id="target"><option value="">Mixed</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+      </label>
+      <label><span>Seed (optional, to replay a session)</span><input id="seed" type="text" placeholder="random"></label>
+      <label><span>Audio language</span><select id="audioLanguage"></select></label>
+    </div>
+    <div class="panel">
+      <span class="muted">Kinds of typo</span>
+      <div id="kinds" class="checks"></div>
+      <div id="packNote" class="muted"></div>
+      <div class="checks" style="margin-top:10px">
+        <label><input type="checkbox" id="allowJump" checked> Allow jumping between lines</label>
+        <label><input type="checkbox" id="autoNext"> Start the next clip automatically</label>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <label><span>Effects</span>
+          <select id="effects"><option value="full">Full</option><option value="reduced">Reduced (no movement)</option><option value="off">Off</option></select>
+        </label>
+        <label><span>Sound volume</span><input id="volume" type="range" min="0" max="100" step="5"></label>
+      </div>
+    </div>
+    <div class="controls startBar"><button id="start" class="primary" disabled>Start</button><span id="startNote" class="muted" role="status"></span></div>
+  </section>
+
+  <!-- Play. On phones in landscape, the video fills the height and the rest moves to a side column. -->
+  <section id="play" hidden aria-label="Play">
+    <div class="hud">
+      <span class="clipCounter" id="clipLabel"></span>
+      <span class="muted fileLabel" id="fileLabel"></span>
+      <span class="score">Score <b id="score">0</b></span>
+      <span class="hudButtons">
+        <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+        <button id="skipClip">Skip clip</button>
+        <button id="quit">End</button>
+      </span>
+    </div>
+    <div class="stage" id="stage">
+      <video id="video" playsinline></video>
+      <div class="blank" id="blank" hidden>Subtitles only</div>
+      <div class="subtitle"><span class="text" id="sub" spellcheck="false" aria-label="Subtitle"></span></div>
+    </div>
+    <div class="side">
+      <div class="bar">
+        <button id="prevLine" aria-label="Previous line" title="Previous line (←)">◀</button>
+        <button id="playPause" class="primary">Stop</button>
+        <button id="nextLine" aria-label="Next line" title="Next line (→)">▶</button>
+        <button id="submit" class="primary wide" hidden>Submit</button>
+        <button id="next" class="primary wide" hidden>Next clip</button>
+        <button id="keypadToggle" class="wide" hidden>Keypad</button>
+      </div>
+      <div id="keypad" class="keypad" hidden aria-label="On-screen keypad"></div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div id="answer" class="answer" hidden></div>
+      <div id="strip" class="strip" aria-label="Lines in this clip"></div>
+      <div class="keys muted" id="keys"></div>
+    </div>
+  </section>
+
+  <!-- Subtitle appearance: shown on the setup and play screens -->
+  <details class="panel" id="appearance" open>
+    <summary>Subtitle style</summary>
+    <div class="grid" style="margin-top:12px">
+      <label><span>Font</span>
+        <select id="apFont">
+          <option value="sans">Sans (system)</option><option value="serif">Serif (Ming)</option>
+          <option value="rounded">Rounded</option><option value="mono">Monospace</option>
+        </select>
+      </label>
+      <label><span>Other installed font (optional)</span><input id="apCustomFont" type="text" placeholder="e.g. Noto Sans HK"></label>
+      <label><span>Size</span><input id="apSize" type="range" min="2" max="6" step="0.1"></label>
+      <label><span>Text color</span>
+        <select id="apColor"><option value="#ffffff">White</option><option value="#ffe14d">Yellow</option><option value="#9ee7ff">Light blue</option></select>
+      </label>
+      <label><span>Style</span>
+        <select id="apStyle"><option value="box">Box behind text</option><option value="outline">Outline</option><option value="shadow">Shadow</option><option value="plain">Plain</option></select>
+      </label>
+      <label><span>Box opacity</span><input id="apOpacity" type="range" min="0.2" max="1" step="0.05"></label>
+      <label><span>Placement</span>
+        <select id="apPosition"><option value="bottom">Bottom</option><option value="top">Top</option></select>
+      </label>
+      <label><span>Distance from edge</span><input id="apOffset" type="range" min="0" max="40" step="1"></label>
+    </div>
+    <div class="stage preview" id="previewStage">
+      <div class="blank">Preview</div>
+      <div class="subtitle"><span class="text">你頭先講嘅嗰本書，睇完未呀？</span></div>
+    </div>
+    <button id="apReset" style="margin-top:10px">Reset to default</button>
+  </details>
+
+  <!-- Results -->
+  <section id="results" hidden>
+    <div class="panel"><div class="stats" id="stats"></div></div>
+    <h2>By kind and difficulty</h2>
+    <div class="panel scroll" id="breakdown"></div>
+    <h2>Clips</h2>
+    <div id="clipReports"></div>
+    <div class="controls">
+      <button id="again" class="primary">Play again</button>
+      <button id="setupAgain">Change settings</button>
+      <button id="export">Export JSON</button>
+    </div>
+  </section>
+</main>
+
+<!-- Mediabunny reads audio tracks and copies the chosen one (MPL-2.0, https://mediabunny.dev). -->
+<script src="vendor/mediabunny.min.js"></script>
+<script src="core/subtitles.js"></script>
+<script src="core/audio.js"></script>
+<script src="core/edits.js"></script>
+<script src="core/parse.js"></script>
+<script src="core/lexicon.js"></script>
+<script src="core/rulekit.js"></script>
+<script src="core/rules.js"></script>
+<script src="core/engine.js"></script>
+<script src="core/session.js"></script>
+<script src="core/scoring.js"></script>
+<!-- Language packs. Each pack's rules run in the order listed: when two rules make the same
+     change, the earlier one wins. -->
+<script src="packs/generic/pack.js"></script>
+<script src="packs/generic/rules/swap.js"></script>
+<script src="packs/generic/rules/omit.js"></script>
+<script src="packs/generic/rules/double.js"></script>
+<script src="packs/generic/rules/transpose.js"></script>
+<script src="packs/cantonese/data.js" onerror="void 0"></script>
+<script src="packs/cantonese/pack.js"></script>
+<script src="packs/cantonese/rules/spelling-mixup.js"></script>
+<script src="packs/cantonese/rules/spelling-contrast.js"></script>
+<script src="packs/cantonese/rules/particle-convention.js"></script>
+<script src="packs/cantonese/rules/spelling-homophone.js"></script>
+<script src="packs/cantonese/rules/spelling-variant.js"></script>
+<script src="packs/cantonese/rules/spelling-compound.js"></script>
+<script src="packs/cantonese/rules/sound-alike.js"></script>
+<script src="packs/cantonese/rules/insert-aspect.js"></script>
+<script src="packs/cantonese/rules/insert-particle.js"></script>
+<script src="packs/cantonese/rules/insert-adverb.js"></script>
+<script src="packs/cantonese/rules/insert-adjective.js"></script>
+<script src="packs/cantonese/rules/omit-particle.js"></script>
+<script src="packs/cantonese/rules/omit-aspect.js"></script>
+<script src="packs/cantonese/rules/omit-function.js"></script>
+<script src="packs/cantonese/rules/omit-measure.js"></script>
+<script src="packs/cantonese/rules/omit-other.js"></script>
+<script src="packs/cantonese/input.js"></script>
+<script src="ui/state.js"></script>
+<script src="ui/look.js"></script>
+<script src="ui/setup.js"></script>
+<script src="ui/player.js"></script>
+<script src="ui/play.js"></script>
+<script src="ui/keypad.js"></script>
+<script src="ui/results.js"></script>
+<script src="ui/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "snap-sub-trainer",
+  "private": true,
+  "description": "A game for getting faster at proofreading subtitles.",
+  "license": "MIT",
+  "scripts": {
+    "start": "npm run pwa && http-server prototype -p 8080 -c-1",
+    "test": "node --test \"prototype/test/*.test.js\"",
+    "e2e": "playwright test --project=desktop --project=android --project=speed",
+    "shots": "playwright test --project=shots",
+    "vendor": "node prototype/tools/vendor.js",
+    "pwa": "workbox generateSW workbox-config.js",
+    "icons": "node prototype/tools/make-icons.js"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "http-server": "^14.1.1",
+    "workbox-cli": "^7.4.1"
+  },
+  "dependencies": {
+    "mediabunny": "^1.66.8",
+    "perfect-freehand": "^1.2.3"
+  }
+}

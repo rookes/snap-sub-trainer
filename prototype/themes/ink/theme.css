@@ -1,0 +1,50 @@
+/* The Ink theme's design tokens: brush on rice paper. Screens use only these variables. */
+:root, [data-mode="light"] {
+  --ink-paper: #f5f1e8;   /* rice paper */
+  --ink-ink: #1c1b19;     /* ink */
+  --ink-stone: #6b665d;   /* stone grey, for quiet text */
+  --ink-line: #d9d3c7;    /* hairlines and borders */
+  --ink-wash: #ebe5d8;    /* panels: a light ink wash */
+  --ink-seal: #c8372d;    /* seal vermilion, kept for success */
+  --ink-seal-text: #a8281f; /* the same, deep enough for small text */
+  --ink-on-seal: #fff;
+  --ink-miss: #8a857b;    /* grey brush, for mistakes */
+  --ink-miss-video: #c9c2b4; /* the same over video, which is always dark */
+  --ink-umber: #7a4e2d;   /* brown ink, for text about mistakes */
+  --ink-on-video: #f5f1e8; /* outlines drawn over the video */
+  --font-head: ui-serif, "Noto Serif HK", "Noto Serif CJK TC", "Songti TC", "PMingLiU", Georgia, serif;
+  --font-ui: system-ui, "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+  --radius: 4px;
+  --t-stroke: 350ms;      /* a brush stroke being drawn */
+  --t-stamp: 180ms;       /* the seal landing */
+  --t-shake: 150ms;
+}
+[data-mode="dark"] {
+  --ink-paper: #1c1b19; --ink-ink: #f0ebe0; --ink-stone: #a39d92; --ink-line: #3a3833;
+  --ink-wash: #262521; --ink-seal-text: #ec7a6e; --ink-miss: #7d786f; --ink-umber: #d4a57c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) {
+    --ink-paper: #1c1b19; --ink-ink: #f0ebe0; --ink-stone: #a39d92; --ink-line: #3a3833;
+    --ink-wash: #262521; --ink-seal-text: #ec7a6e; --ink-miss: #7d786f; --ink-umber: #d4a57c;
+  }
+}
+
+/* Roles, worked out wherever the mode is set so dark mode reaches them. */
+:root, [data-mode] {
+  --bg: var(--ink-paper); --text: var(--ink-ink); --muted: var(--ink-stone);
+  --panel: var(--ink-wash); --line: var(--ink-line);
+  --accent: var(--ink-ink); --on-accent: var(--ink-paper);
+  --good: var(--ink-seal-text); --bad: var(--ink-umber); --warn: var(--ink-stone);
+  --on-video: var(--ink-on-video);
+}
+
+/* Pieces drawn by strokes.js */
+/* A stroke sits behind its parent's text; strokes.js gives the parent `isolation: isolate`. */
+.ink-stroke { position: absolute; z-index: -1; pointer-events: none; overflow: visible; }
+.ink-seal {
+  display: inline-grid; place-items: center; min-width: 2.4em; height: 2.4em; padding: 0 .35em;
+  background: var(--ink-seal); color: var(--ink-on-seal); border-radius: 3px;
+  font: 700 1em/1 var(--font-head); transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink-on-seal) 35%, transparent);
+}
