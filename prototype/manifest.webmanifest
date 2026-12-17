@@ -1,6 +1,6 @@
 {
-  "name": "Snap Sub Trainer",
-  "short_name": "Snap Subs",
+  "name": "Typo Hero",
+  "short_name": "Typo Hero",
   "description": "A game for getting faster at proofreading subtitles.",
   "start_url": "./",
   "scope": "./",

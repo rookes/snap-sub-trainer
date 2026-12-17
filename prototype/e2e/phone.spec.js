@@ -81,7 +81,7 @@ test("the app can be installed: its manifest and icons are valid", async ({ page
   await open(page);
   const href = await page.getAttribute('link[rel="manifest"]', "href");
   const manifest = await (await request.get(href)).json();
-  expect(manifest).toMatchObject({ name: "Snap Sub Trainer", display: "standalone", start_url: "./" });
+  expect(manifest).toMatchObject({ name: "Typo Hero", display: "standalone", start_url: "./" });
   const sizes = manifest.icons.map((i) => i.sizes);
   expect(sizes).toEqual(expect.arrayContaining(["192x192", "512x512"]));
   for (const icon of manifest.icons) expect((await request.get(icon.src)).ok(), icon.src).toBe(true);

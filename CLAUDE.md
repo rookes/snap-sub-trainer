@@ -1,4 +1,4 @@
-# Snap Sub Trainer
+# Typo Hero
 
 An open-source web app that trains people to read and correct subtitles quickly. It plants realistic typos in real subtitles while a clip plays, and the player catches them.
 

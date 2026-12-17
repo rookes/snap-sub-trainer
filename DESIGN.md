@@ -1,12 +1,12 @@
 # Design
 
-This is the single outline of Snap Sub Trainer. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
+This is the single outline of Typo Hero. Update it before changing how the app behaves, and keep each section to 300 words or fewer.
 
 Each section describes what the app does, what the **prototype** does today, and what the **real build** should change.
 
 ## Overview
 
-Snap Sub Trainer turns subtitle proofreading into a speed game. The player loads their own videos and trusted subtitle files. The app plays short random clips and quietly plants typos in some lines. The player stops playback when they see a mistake, taps it, and may type the fix. There is no score: the results show how many typos were caught, the share caught and the time taken.
+Typo Hero turns subtitle proofreading into a speed game. The player loads their own videos and trusted subtitle files. The app plays short random clips and quietly plants typos in some lines. The player stops playback when they see a mistake, taps it, and may type the fix. There is no score: the results show how many typos were caught, the share caught and the time taken.
 
 The app is meant to be open and moddable. The core knows nothing about any one language. Everything language-specific, such as which mistakes are realistic, lives in a language pack.
 

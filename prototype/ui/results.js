@@ -103,7 +103,7 @@ function exportResults() {
       outcome: l.edit ? l.outcome || "missed" : "false-alarm", rare: !!l.rare, reaction: l.reaction ?? null, fixed: l.fixed ?? null, attempts: l.attempts || [],
     })),
   }));
-  const data = { app: "snap-sub-trainer prototype", date: new Date().toISOString(), seed: state.session.seed, level: { value: state.settings.target, name: levelName(state.settings.target) }, settings: state.settings, summary: sessionStats(), events: state.events, clips };
+  const data = { app: "Typo Hero prototype", date: new Date().toISOString(), seed: state.session.seed, level: { value: state.settings.target, name: levelName(state.settings.target) }, settings: state.settings, summary: sessionStats(), events: state.events, clips };
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = `session-${state.session.seed}.results.json`;

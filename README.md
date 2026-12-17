@@ -1,6 +1,6 @@
-# Snap Sub Trainer
+# Typo Hero
 
-Snap Sub Trainer is a game for getting faster at proofreading subtitles. Load your own videos and trusted subtitle files, then watch short random clips. Some lines will contain planted typos. Stop the video, click the mistake, and type the fix if you can. You score points for fast, accurate catches.
+Typo Hero is a game for getting faster at proofreading subtitles. Pick a sample or load your own videos and trusted subtitle files, then watch short random clips. Some lines will contain planted typos. Stop the video, tap the mistake, and type the fix if you can. The results show how many typos you caught and how long you took.
 
 It works with any language. Language packs make the typos realistic. The first pack is a Cantonese demo built for the CantoCaptions subtitles.
 
