@@ -87,7 +87,7 @@ A language pack teaches the engine which mistakes are realistic in one language.
 
 ## Player
 
-The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. It plays local videos, YouTube videos (through YouTube's embedded player, with the subtitles drawn over it), or subtitles alone on a timer.
+The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. It plays local videos, YouTube videos (through YouTube's embedded player, with the subtitles drawn over it), or subtitles alone on a timer. YouTube's player never takes clicks or the keyboard, so taps and keys always reach the game.
 
 **Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Outcomes are shown with strokes and sounds rather than messages. A one-line tip appears only on a player's first stop. Numbers stay off the play screen.
 

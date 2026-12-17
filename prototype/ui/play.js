@@ -23,7 +23,7 @@ async function loadClip() {
     video.pause();
     $("youtubeBox").hidden = false;
     try {
-      await youtube.load(track.youtube);
+      await youtube.load(track.youtube, Math.max(0, c.start - LEAD_IN));
     } catch {
       feedback("YouTube could not be reached.");
       $("blank").hidden = false;
@@ -80,8 +80,14 @@ function tick() {
   credit();
   const t = player.time();
   if (player === videoPlayer) keepDubInStep();
-  progress(t);
   const c = clip();
+  // If a video started before the clip (YouTube can lose a seek made before it first plays),
+  // move it to the clip's start. Tried at most once a second.
+  if (t < c.start - LEAD_IN - 1 && state.jumping == null && !(performance.now() - (c.reseekAt || 0) < 1000)) {
+    c.reseekAt = performance.now();
+    player.seek(Math.max(0, c.start - LEAD_IN));
+  }
+  progress(t);
   renderLine(c.lines.find((l) => t >= l.start && t < l.end) || null);
   updateStrip();
   if (t >= c.end + GRACE + 0.2) return endClip();

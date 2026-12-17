@@ -54,19 +54,29 @@ const youtube = (() => {
     if (["loading", "playing", "stopped", "between"].includes(state.mode)) videoFailed(e.data);
   }
 
-  async function load(id) {
+  // Load video `id`, ready to start at `start` seconds. A video that has never played may
+  // ignore a seek, so the start time is also given when the video is loaded.
+  // YouTube's player is a page of its own. If it took the keyboard focus, keys such as Space
+  // would go to it and not to the game, so it is kept out of the tab order (and app.css stops
+  // it taking clicks; the game handles taps on the video itself).
+  function keepFocus() {
+    const frame = yt.getIframe && yt.getIframe();
+    if (frame) frame.tabIndex = -1;
+  }
+
+  async function load(id, start = 0) {
     await loadApi();
     if (!yt) {
       await new Promise((ready) => {
         yt = new YT.Player("youtube", {
           videoId: id,
           // No YouTube controls or captions: the game has its own controls and subtitles.
-          playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, fs: 0 },
-          events: { onReady: () => { captionsOff(); ready(); }, onStateChange: changed, onError: failed },
+          playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, iv_load_policy: 3, cc_load_policy: 0, fs: 0, start: Math.floor(start) },
+          events: { onReady: () => { captionsOff(); keepFocus(); ready(); }, onStateChange: changed, onError: failed },
         });
       });
     } else if (current !== id) {
-      yt.cueVideoById(id);
+      yt.cueVideoById({ videoId: id, startSeconds: start });
       await until(() => yt.getPlayerState() === YT.PlayerState.CUED, 5000);
     }
     captionsOff();
@@ -83,7 +93,7 @@ const youtube = (() => {
     },
     seek: (t) => {
       yt.seekTo(t, true);
-      return until(() => Math.abs(player.time() - t) < 0.5, 3000);
+      return until(() => Math.abs(player.time() - t) < 1, 3000);
     },
     // Whether the video has really started, as browsers may block playing without a tap.
     playing: () => yt && yt.getPlayerState() === YT.PlayerState.PLAYING,

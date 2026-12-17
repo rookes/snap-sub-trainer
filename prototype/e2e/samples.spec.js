@@ -16,6 +16,7 @@ test("a sample card starts a game on YouTube that follows YouTube's own pause an
   await expect(page.locator('input[name="level"][value="4"]')).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.dataset.level)).toBe("4");
 
+  await page.evaluate(() => { $("seed").value = "1"; }); // the same typos every run
   await page.locator(".sample").first().click();
   await page.waitForFunction(() => state.mode === "playing" && window.__yt);
   await useYouTubeClock(page);
@@ -76,5 +77,39 @@ test("a video that can't be embedded goes back to setup with a note", async ({ p
   await page.evaluate(() => __yt.fail(150));
   await expect(page.locator("#setup")).toBeVisible();
   await expect(page.locator("#sampleNote")).toHaveText(/only be watched on YouTube/);
+  expect(errors).toEqual([]);
+});
+
+test("the first video starts at the clip, even if YouTube loses the first seek", async ({ page }) => {
+  const errors = await open(page);
+  test.skip(!(await page.evaluate(() => SST.packs.cantonese)), "needs the Cantonese pack data");
+  await page.evaluate(() => { window.__ytLoseFirstSeek = true; });
+  await page.locator(".sample").first().click();
+  await page.waitForFunction(() => state.mode === "playing" && window.__yt);
+  const { t, start } = await page.evaluate(() => ({ t: player.time(), start: clip().start - LEAD_IN }));
+  expect(t).toBeGreaterThan(start - 1);
+  expect(t).toBeLessThan(start + 1);
+  // Even if it does start too early, the game moves it to the clip.
+  await page.evaluate(() => { __yt.t = 0; tick(); });
+  await expect.poll(() => page.evaluate(() => player.time())).toBeGreaterThan(start - 1);
+  expect(errors).toEqual([]);
+});
+
+test("clicking the video stops the game and leaves the keyboard with it", async ({ page }, info) => {
+  test.skip(!!info.project.use.hasTouch, "phones have no physical keyboard");
+  const errors = await open(page);
+  test.skip(!(await page.evaluate(() => SST.packs.cantonese)), "needs the Cantonese pack data");
+  await page.locator(".sample").first().click();
+  await page.waitForFunction(() => state.mode === "playing" && window.__yt);
+  // YouTube's player can't take clicks or the keyboard focus.
+  expect(await page.evaluate(() => [getComputedStyle(__yt.frame).pointerEvents, __yt.frame.tabIndex])).toEqual(["none", -1]);
+  const box = await page.locator("#stage").boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 4);
+  await page.waitForFunction(() => state.mode === "stopped");
+  expect(await page.evaluate(() => document.activeElement.tagName)).not.toBe("IFRAME");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => state.mode === "playing");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => state.mode === "stopped");
   expect(errors).toEqual([]);
 });
