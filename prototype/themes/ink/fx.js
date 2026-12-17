@@ -2,10 +2,13 @@
 // SST.fx.play(event, details) and know nothing about strokes or sounds; this file decides.
 //
 // Details used by the events:
-//   el        the subtitle text element (its parent is the layer strokes are drawn in)
-//   from, to  a range of characters in it, as rendered <span data-i> positions
-//   points    points to show in the seal; difficulty 1–5 sets the pitch of the catch sound
-//   correct   for "fix": whether the fix was right
+//   el          the subtitle text element (its parent is the layer strokes are drawn in)
+//   from, to    a range of characters in it, as rendered <span data-i> positions
+//   difficulty  1–5, sets the pitch of the catch sound
+//   rare        for "catch": a typo well above the session's level, which gets a bigger show
+//   level       the session's level, 1–5; at the top level a rare find shines
+//   correct     for "fix": whether the fix was right
+// Colors come from the session's level (--level in theme.css).
 import { stroke, seal } from "./strokes.js";
 import * as sounds from "./sounds.js";
 
@@ -44,6 +47,26 @@ function charsOf(el, from, to) {
 
 function em(el) { return parseFloat(getComputedStyle(el).fontSize) || 16; }
 
+// Drops of ink flicked out around a point, for a rare find.
+function spatter(layer, x, y, size, seed, fx) {
+  let s = seed;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.classList.add("ink-stroke");
+  Object.assign(svg.style, { left: "0", top: "0", width: "100%", height: "100%", zIndex: "1" });
+  for (let i = 0; i < 9; i++) {
+    const angle = rnd() * Math.PI * 2, dist = size * (0.6 + rnd() * 1.4), r = size * (0.05 + rnd() * 0.12);
+    const c = document.createElementNS(svg.namespaceURI, "circle");
+    c.setAttribute("cx", x + Math.cos(angle) * dist);
+    c.setAttribute("cy", y + Math.sin(angle) * dist * 0.6);
+    c.setAttribute("r", r);
+    c.setAttribute("fill", "color-mix(in oklab, var(--rare) 75%, black)");
+    svg.append(c);
+    if (!fx.still) c.animate([{ transform: "scale(0)", transformOrigin: `${x}px ${y}px` }, { transform: "scale(1)", transformOrigin: `${x}px ${y}px` }], { duration: 260, delay: 140 + i * 12, easing: "cubic-bezier(.2,.9,.3,1.2)", fill: "both" });
+  }
+  layer.append(svg);
+}
+
 function shake(el) {
   return el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "translateX(0)" }], { duration: 150 });
 }
@@ -55,15 +78,22 @@ function dab(layer, box, size, fx, seed) {
 }
 
 const EVENTS = {
-  catch({ el, points, difficulty = 3, seed = ++seeds }, fx) {
+  catch({ el, difficulty = 3, rare = false, level = 3, seed = ++seeds }, fx) {
     sound("swish", fx);
-    sound("catch", fx, { level: (difficulty - 1) / 4 });
+    sound(rare ? "rare" : "catch", fx, { level: (difficulty - 1) / 4 });
     if (fx.effects === "off") return;
     const layer = el.parentElement, size = em(el);
     layer.classList.add("inked");
+    if (rare) layer.classList.add("rare");
     const box = boxIn(layer, el);
-    stroke(layer, { shape: "sweep", x: box.x - size * 0.3, y: box.y + box.h * 0.08, w: box.w + size * 0.6, h: box.h * 0.84, seed, reveal: fx.reveal });
-    if (points == null) return;
+    // A rare find is drawn in the next level's color (gold, with a passing shine, at the top
+    // level), crossed by a stroke in the session's own color, with a spatter of ink.
+    const sheen = rare && level >= 5 && fx.effects === "full";
+    stroke(layer, { shape: "sweep", x: box.x - size * 0.3, y: box.y + box.h * 0.08, w: box.w + size * 0.6, h: box.h * 0.84, seed, color: rare ? "var(--rare)" : "var(--level)", sheen, reveal: fx.reveal });
+    if (rare) {
+      stroke(layer, { shape: "sweep", x: box.x - size * 0.1, y: box.y + box.h * 0.3, w: box.w + size * 0.2, h: box.h * 0.45, seed: seed + 99, color: "var(--level)", opacity: 0.9, reveal: fx.reveal, delay: 90, duration: 260 });
+      spatter(layer, box.x + box.w, box.y, size, seed, fx);
+    }
     // The seal sits at the top right of the line, kept inside the layer.
     const spot = document.createElement("span");
     spot.className = "ink-spot";
@@ -73,7 +103,12 @@ const EVENTS = {
     Object.assign(spot.style, { position: "absolute", fontSize: `${font}px`, top: `${box.y - height * 0.85}px`,
       left: `${Math.min(box.x + box.w - width * 0.15, layer.clientWidth - width)}px` });
     layer.append(spot);
-    seal(spot, `+${points}`, { still: fx.still });
+    seal(spot, rare ? "★" : "✓", { still: fx.still });
+    if (rare) spot.classList.add("rare");
+  },
+  // Submitting with nothing chosen: a small shake says "pick something first".
+  nudge({ el }, fx) {
+    if (fx.effects !== "off" && !fx.still) shake(el);
   },
   fix({ el, from, to, correct, seed = ++seeds }, fx) {
     if (!correct) return;
@@ -102,30 +137,58 @@ const EVENTS = {
   },
   miss(_, fx) { sound("miss", fx); },
   "clip-end"(_, fx) { sound("bell", fx); },
-  // A stroke behind the final score.
-  results({ el, seed = ++seeds }, fx) {
+  // A stroke behind the percent caught.
+  results({ el, percent, seed = ++seeds }, fx) {
+    if (percent != null && percent >= 0.5) sound("fix", fx);
     if (fx.effects === "off" || !el) return;
     if (getComputedStyle(el).position === "static") el.style.position = "relative";
     const range = document.createRange();
     range.selectNodeContents(el);
     const box = boxIn(el, range);
     const size = em(el);
-    stroke(el, { shape: "sweep", x: box.x - size * 0.3, y: box.y + box.h * 0.35, w: box.w + size * 1.6, h: box.h * 0.55, seed, opacity: 0.85, reveal: fx.reveal });
+    stroke(el, { shape: "sweep", x: box.x - size * 0.3, y: box.y + box.h * 0.3, w: box.w + size * 0.9, h: box.h * 0.6, seed, color: "var(--level)", opacity: 0.9, reveal: fx.reveal });
   },
   // A sound on its own, such as to try the volume setting.
   sound({ name = "catch" }, fx) { sound(name, fx); },
 };
 
 function sound(name, fx, options = {}) {
+  if (fx.silent) return;
   if (sounds.play(name, { volume: fx.volume, ...options })) fx.sounds.push(name);
 }
+
+// Strokes are placed in pixels, so when the subtitle changes size (such as going fullscreen),
+// the strokes that stay on a line are drawn again at the new size, without movement or sound.
+const LASTING = new Set(["catch", "fix"]);
+const drawn = new WeakMap(); // layer -> [{ event, details }]
+const sizes = new WeakMap(); // the layer and the line in it -> last size, "width×height"
+const resized = new ResizeObserver((entries) => {
+  const layers = new Set();
+  for (const { target, contentRect: r } of entries) {
+    const size = `${Math.round(r.width)}×${Math.round(r.height)}`, before = sizes.get(target);
+    sizes.set(target, size);
+    if (before !== undefined && before !== size) layers.add(drawn.has(target) ? target : target.parentElement);
+  }
+  for (const layer of layers) {
+    const list = drawn.get(layer);
+    if (!list || !list.length || !layer.isConnected) continue;
+    for (const n of layer.querySelectorAll(":scope > .ink-stroke, :scope > .ink-spot")) n.remove();
+    for (const { event, details } of list) EVENTS[event](details, { ...settings(), reveal: "none", still: true, silent: true, sounds: [] });
+  }
+});
 
 function play(event, details = {}) {
   const handler = EVENTS[event];
   if (!handler) return;
+  details = { seed: ++seeds, ...details };
   const fx = { ...settings(), sounds: [] };
   try {
     handler(details, fx);
+    const layer = details.el && details.el.parentElement;
+    if (layer && LASTING.has(event) && fx.effects !== "off") {
+      if (!drawn.has(layer)) { drawn.set(layer, []); resized.observe(layer); resized.observe(details.el); }
+      drawn.get(layer).push({ event, details });
+    }
   } catch (e) {
     console.warn(`Effect "${event}" failed:`, e); // effects must never stop the game
   }
@@ -138,7 +201,8 @@ function clear(el) {
   const layer = el && el.parentElement;
   if (!layer) return;
   for (const n of layer.querySelectorAll(":scope > .ink-stroke, :scope > .ink-spot")) n.remove();
-  layer.classList.remove("inked");
+  layer.classList.remove("inked", "rare");
+  if (drawn.has(layer)) drawn.get(layer).length = 0;
 }
 
 // Decorations that follow the settings: a stroke behind the app's title, and brush marks for
@@ -153,10 +217,10 @@ function refresh() {
   const title = document.querySelector(".intro h1");
   if (title && title.offsetWidth) {
     const r = title.getBoundingClientRect();
-    stroke(title, { shape: "sweep", x: 0, y: r.height * 0.2, w: r.width, h: r.height * 0.7, seed: 3, opacity: 0.9, reveal: "none" });
+    stroke(title, { shape: "sweep", x: 0, y: r.height * 0.2, w: r.width, h: r.height * 0.7, seed: 3, color: "var(--level)", opacity: 0.9, reveal: "none" });
   }
   const css = getComputedStyle(root);
-  root.style.setProperty("--mark-caught", mark("sweep", css.getPropertyValue("--ink-seal"), 0.45));
+  root.style.setProperty("--mark-caught", mark("sweep", css.getPropertyValue("--level"), 0.55));
   root.style.setProperty("--mark-missed", mark("flick", css.getPropertyValue("--ink-miss"), 0.9));
 }
 

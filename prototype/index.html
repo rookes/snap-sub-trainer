@@ -19,83 +19,91 @@
 <main>
   <header class="intro">
     <h1><span>Snap Sub Trainer</span></h1>
-    <div class="muted">Prototype. Spot the planted typos while the clip plays.</div>
+    <div class="muted">Spot the typos as the clip plays.</div>
     <button id="install" hidden>Install app</button>
   </header>
 
-  <!-- Setup -->
+  <!-- Setup: pick a level, then tap a sample or add your own files. -->
   <section id="setup">
+    <fieldset class="levels" id="levels"><legend>Level</legend>
+      <div class="levelPicks" id="levelPicks"></div>
+      <div class="levelScale muted small" aria-hidden="true"><span>Easier</span><i></i><span>Harder</span></div>
+      <p class="levelNote small" id="levelNote" role="status" hidden></p>
+    </fieldset>
+    <div class="samples" id="samples" role="list" aria-label="Samples"></div>
+    <p class="muted small" id="sampleNote" role="status"></p>
+
     <div class="panel" id="dropZone">
-      <p class="muted" id="filesHelp">Add videos and subtitles (.srt or .vtt), all at once or one at a time, or drop them here. Each subtitle file is paired with a video, and you can change the pairing below. Subtitles without a video play over a blank screen.</p>
-      <button id="trySample" class="trySample">Try the sample</button>
+      <h2>Your own videos</h2>
+      <p class="muted small" id="filesHelp">Add videos and their subtitles (.srt or .vtt), or drop them here.</p>
       <label class="filePick">
         <input id="files" type="file" multiple accept="video/*,.srt,.vtt,.mkv" aria-describedby="filesHelp">
-        <span class="button">Add videos and subtitles</span>
+        <span class="button">Add files</span>
       </label>
-      <ul id="fileList" class="files muted"></ul>
+      <ul id="fileList" class="files muted small"></ul>
       <button id="clearFiles" hidden>Clear files</button>
     </div>
-    <div class="panel grid">
-      <label><span>Language pack</span><select id="pack"></select></label>
-      <label><span>Clips</span><input id="clips" type="number" min="1" max="50" value="5"></label>
-      <label><span>Shortest clip (seconds)</span><input id="minSeconds" type="number" min="5" max="600" value="20"></label>
-      <label><span>Longest clip (seconds)</span><input id="maxSeconds" type="number" min="5" max="600" value="60"></label>
-      <label><span>Typo rate: share of lines with a typo (%)</span><input id="typoRate" type="number" min="0" max="100" value="25"></label>
-      <label><span>Target difficulty</span>
-        <select id="target"><option value="">Mixed</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
-      </label>
-      <label><span>Seed (optional, to replay a session)</span><input id="seed" type="text" placeholder="random"></label>
-      <label><span>Audio language</span><select id="audioLanguage"></select></label>
-    </div>
-    <div class="panel">
-      <span class="muted">Kinds of typo</span>
-      <div id="kinds" class="checks"></div>
-      <div id="packNote" class="muted"></div>
-      <div class="checks" style="margin-top:10px">
-        <label><input type="checkbox" id="allowJump" checked> Allow jumping between lines</label>
-        <label><input type="checkbox" id="autoNext"> Start the next clip automatically</label>
-      </div>
+
+    <details class="panel" id="more">
+      <summary>More settings</summary>
       <div class="grid" style="margin-top:12px">
+        <label><span>Language pack</span><select id="pack"></select></label>
+        <label><span>Clips</span><input id="clips" type="number" min="1" max="50" value="5"></label>
+        <label><span>Shortest clip (seconds)</span><input id="minSeconds" type="number" min="5" max="600" value="20"></label>
+        <label><span>Longest clip (seconds)</span><input id="maxSeconds" type="number" min="5" max="600" value="60"></label>
+        <label><span>Lines with a typo (%)</span><input id="typoRate" type="number" min="0" max="100" value="25"></label>
+        <label><span>Seed (to replay a game)</span><input id="seed" type="text" placeholder="random"></label>
+        <label><span>Audio language</span><select id="audioLanguage"></select></label>
         <label><span>Effects</span>
           <select id="effects"><option value="full">Full</option><option value="reduced">Reduced (no movement)</option><option value="off">Off</option></select>
         </label>
         <label><span>Sound volume</span><input id="volume" type="range" min="0" max="100" step="5"></label>
       </div>
-    </div>
-    <div class="controls startBar"><button id="start" class="primary" disabled>Start</button><span id="startNote" class="muted" role="status"></span></div>
+      <div style="margin-top:12px"><span class="muted small">Kinds of typo</span>
+        <div id="kinds" class="checks"></div>
+        <div id="packNote" class="muted small"></div>
+      </div>
+      <div class="checks" style="margin-top:10px">
+        <label><input type="checkbox" id="allowJump" checked> Allow jumping between lines</label>
+        <label><input type="checkbox" id="autoNext"> Start the next clip automatically</label>
+      </div>
+    </details>
+    <div class="controls startBar" id="startBar" hidden><button id="start" class="primary" disabled>Start</button><span id="startNote" class="muted" role="status"></span></div>
   </section>
 
-  <!-- Play. On phones in landscape, the video fills the height and the rest moves to a side column. -->
+  <!-- Play. Icons, marks, strokes and sounds instead of text. On phones in landscape, the video
+       fills the height and the rest moves to a side column. -->
   <section id="play" hidden aria-label="Play">
     <div class="hud">
-      <span class="clipCounter" id="clipLabel"></span>
-      <span class="muted fileLabel" id="fileLabel"></span>
-      <span class="score">Score <b id="score">0</b></span>
+      <span class="dots" id="clipDots" role="img"></span>
       <span class="hudButtons">
-        <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen">⛶</button>
-        <button id="skipClip">Skip clip</button>
-        <button id="quit">End</button>
+        <button id="styleToggle" class="icon" aria-label="Subtitle style" title="Subtitle style" aria-expanded="false">Aa</button>
+        <button id="fullscreen" class="icon" data-icon="fullscreen" aria-label="Fullscreen" title="Fullscreen"></button>
+        <button id="skipClip" class="icon" data-icon="skip" aria-label="Skip clip" title="Skip clip"></button>
+        <button id="quit" class="icon" data-icon="close" aria-label="End game" title="End game"></button>
       </span>
     </div>
     <div class="stage" id="stage">
       <video id="video" playsinline></video>
-      <div class="blank" id="blank" hidden>Subtitles only</div>
+      <div class="youtube" id="youtubeBox" hidden><div id="youtube"></div></div>
+      <div class="blank" id="blank" hidden></div>
       <div class="subtitle"><span class="text" id="sub" spellcheck="false" aria-label="Subtitle"></span></div>
     </div>
     <div class="side">
       <div class="bar">
-        <button id="prevLine" aria-label="Previous line" title="Previous line (←)">◀</button>
-        <button id="playPause" class="primary">Stop</button>
-        <button id="nextLine" aria-label="Next line" title="Next line (→)">▶</button>
-        <button id="submit" class="primary wide" hidden>Submit</button>
-        <button id="next" class="primary wide" hidden>Next clip</button>
-        <button id="keypadToggle" class="wide" hidden>Keypad</button>
+        <button id="prevLine" data-icon="prev" aria-label="Previous line" title="Previous line (←)"></button>
+        <button id="playPause" class="primary" data-icon="pause" aria-label="Stop" title="Stop (Space)"></button>
+        <button id="nextLine" data-icon="next" aria-label="Next line" title="Next line (→)"></button>
+        <button id="submit" class="primary wide" data-icon="check" aria-label="Submit" title="Submit (Enter)" hidden></button>
+        <button id="next" class="primary wide" data-icon="arrow" aria-label="Next clip" title="Next clip (Enter)" hidden></button>
+        <button id="keypadToggle" class="wide" data-icon="keyboard" hidden></button>
       </div>
       <div id="keypad" class="keypad" hidden aria-label="On-screen keypad"></div>
-      <div id="toast" class="toast" role="status" aria-live="polite"></div>
-      <div id="answer" class="answer" hidden></div>
+      <div id="toast" class="sr-only" role="status" aria-live="polite"></div>
+      <p id="tip" class="tip muted small" hidden></p>
+      <div id="answer" class="answer muted" hidden></div>
       <div id="strip" class="strip" aria-label="Lines in this clip"></div>
-      <div class="keys muted" id="keys"></div>
+      <div class="keys muted small" id="keys"><kbd>Space</kbd> stop · <kbd>Enter</kbd> submit · <kbd>Esc</kbd> undo · <kbd>←</kbd><kbd>→</kbd> lines</div>
     </div>
   </section>
 
@@ -130,17 +138,24 @@
     <button id="apReset" style="margin-top:10px">Reset to default</button>
   </details>
 
-  <!-- Results -->
+  <!-- Results: mostly pictures. Details are folded away. -->
   <section id="results" hidden>
-    <div class="panel"><div class="stats" id="stats"></div></div>
-    <h2>By kind and difficulty</h2>
-    <div class="panel scroll" id="breakdown"></div>
-    <h2>Clips</h2>
-    <div id="clipReports"></div>
+    <div class="hero">
+      <div class="percent"><b id="percent"></b></div>
+      <div class="levelName" id="levelName"></div>
+    </div>
+    <div class="tally" id="tally" role="img"></div>
+    <p class="times muted small" id="times"></p>
+    <ul class="lines" id="clipReports"></ul>
+    <details class="panel" id="details">
+      <summary>Details</summary>
+      <div class="chips" id="stats"></div>
+      <ul class="typoList" id="typoList"></ul>
+    </details>
     <div class="controls">
       <button id="again" class="primary">Play again</button>
       <button id="setupAgain">Change settings</button>
-      <button id="export">Export JSON</button>
+      <button id="export">Export</button>
     </div>
   </section>
 </main>
@@ -156,7 +171,7 @@
 <script src="core/rules.js"></script>
 <script src="core/engine.js"></script>
 <script src="core/session.js"></script>
-<script src="core/scoring.js"></script>
+<script src="core/stats.js"></script>
 <!-- Language packs. Each pack's rules run in the order listed: when two rules make the same
      change, the earlier one wins. -->
 <script src="packs/generic/pack.js"></script>
@@ -187,6 +202,7 @@
 <script src="ui/look.js"></script>
 <script src="ui/setup.js"></script>
 <script src="ui/player.js"></script>
+<script src="ui/youtube.js"></script>
 <script src="ui/play.js"></script>
 <script src="ui/keypad.js"></script>
 <script src="ui/results.js"></script>

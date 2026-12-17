@@ -9,7 +9,7 @@ It works with any language. Language packs make the typos realistic. The first p
 The prototype is an early experiment. It runs in the browser on a computer or a phone, and can be installed as an app.
 
 1. Open the app. To run it on your own computer, install [Node.js](https://nodejs.org), run `npm install` once, then `npm start`, and open http://localhost:8080.
-2. Press **Try the sample**, or add your own videos and subtitle files. The app suggests which video goes with each subtitle file, and you can change any pairing.
+2. Pick a level (a color), then tap a sample to play at once, or add your own videos and subtitle files. The app suggests which video goes with each subtitle file, and you can change any pairing.
 3. Choose your settings and press **Start**.
 
 When a video has several audio tracks, the app plays the one in the language you're practising (Cantonese for the Cantonese pack). You can pick a different track beside each video.
@@ -22,7 +22,7 @@ The Cantonese pack's dictionary data comes from [words.hk](https://words.hk) and
 python prototype/tools/build_cantonese_data.py --source ../cantocaptions-proofread
 ```
 
-To see sample typos without playing video, run `node prototype/tools/preview.js prototype/sample/sample.srt --pack cantonese --explain`.
+To see sample typos without playing video, run `node prototype/tools/preview.js prototype/sample/peppa/s2e13-traffic-jam.srt --pack cantonese --explain`.
 
 ## Add your own typo rules
 

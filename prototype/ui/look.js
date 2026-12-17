@@ -50,11 +50,13 @@ const DEFAULT_PREFS = { effects: "full", volume: 0.6 };
 function loadPrefs() {
   try { SST.prefs = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem("sst.prefs") || "{}") }; } catch { SST.prefs = { ...DEFAULT_PREFS }; }
   $("effects").value = SST.prefs.effects;
+  document.documentElement.dataset.effects = SST.prefs.effects;
   $("volume").value = Math.round(SST.prefs.volume * 100);
 }
 
 function readPrefs() {
   SST.prefs = { effects: $("effects").value, volume: Number($("volume").value) / 100 };
   try { localStorage.setItem("sst.prefs", JSON.stringify(SST.prefs)); } catch { /* storage unavailable */ }
+  document.documentElement.dataset.effects = SST.prefs.effects;
   SST.fx.refresh();
 }

@@ -40,7 +40,9 @@
   .toast { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
   .toast .ink-seal { font-size: 13px; }
   .score { display: grid; padding: 12px 14px; background: var(--panel); border-radius: var(--radius); max-width: 200px; }
-  .score b { font: 700 32px/1.2 var(--font-ui); justify-self: start; }
+  .score b { font: 700 40px/1.2 var(--font-head); justify-self: start; padding: 0 8px; }
+  .levelRow { display: flex; flex-wrap: wrap; gap: 14px 22px; }
+  .levelRow span { position: relative; isolation: isolate; font: 600 20px var(--font-head); padding: 0 6px; color: var(--level-text); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -86,10 +88,21 @@
     <p class="caption">A short grey mark under the wrong spot, with a small shake.</p>
   </section>
   <section>
+    <h2>Levels</h2>
+    <div class="levelRow">
+      <span data-level="1">Mango</span><span data-level="2">Persimmon</span><span data-level="3">Lychee</span><span data-level="4">Cherry</span><span data-level="5">Plum</span>
+    </div>
+    <p class="caption">Each level tints every highlight. Text in the level's color uses its darker shade.</p>
+  </section>
+  <section>
     <h2>Game events, as the game plays them</h2>
     <div data-event="catch">
       <div class="stage"><div class="sub"><span class="text" data-line="你今日食咗飯未呀？"></span></div></div>
       <p class="caption">Catch with a correct fix: the sweep, the seal, then a flick under the fixed characters.</p>
+    </div>
+    <div data-event="rare">
+      <div class="stage"><div class="sub"><span class="text" data-line="你今日食咗飯未呀？"></span></div></div>
+      <p class="caption">Rare find (a typo well above the level): a darker cross-stroke, ink spatter, a star seal and a run of bells.</p>
     </div>
     <div data-event="wrong-spot">
       <div class="stage"><div class="sub"><span class="text" data-line="佢哋聽日先嚟。"></span></div></div>
@@ -100,8 +113,8 @@
       <p class="caption">False alarm: a dab under the middle of the line.</p>
     </div>
     <div data-event="results">
-      <div class="score"><span style="color:var(--muted)">Score</span><b>148</b></div>
-      <p class="caption">Results: a stroke behind the final score.</p>
+      <div class="score"><b>83%</b></div>
+      <p class="caption">Results: a stroke behind the percent caught.</p>
     </div>
   </section>
   <section>
@@ -164,6 +177,12 @@
     }
   }
 
+  // A short stroke under each level's name, in that level's color.
+  for (const span of document.querySelectorAll(".levelRow span:not([hidden])")) {
+    const r = span.getBoundingClientRect();
+    if (r.width) stroke(span, { shape: "flick", x: 0, y: r.height * 0.45, w: r.width, h: r.height * 0.6, seed: seed++, color: "var(--level)" });
+  }
+
   // The game events, drawn by the theme's own effects code, just as in the game.
   for (const board of document.querySelectorAll(".board")) {
     for (const ev of board.querySelectorAll("[data-event]:not([hidden])")) {
@@ -173,6 +192,8 @@
       if (ev.dataset.event === "catch") {
         SST.fx.play("catch", { el, points: 12, difficulty: 3, seed: s });
         SST.fx.play("fix", { el, from: 2, to: 4, correct: true, seed: s + 50 });
+      } else if (ev.dataset.event === "rare") {
+        SST.fx.play("catch", { el, difficulty: 5, rare: true, seed: s });
       } else if (ev.dataset.event === "wrong-spot") SST.fx.play("wrong-spot", { el, from: 2, to: 3, seed: s });
       else if (ev.dataset.event === "false-alarm") SST.fx.play("false-alarm", { el, seed: s });
       else if (ev.dataset.event === "results") SST.fx.play("results", { el: ev.querySelector("b"), seed: s });

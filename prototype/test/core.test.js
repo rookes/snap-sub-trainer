@@ -1,4 +1,4 @@
-// Tests for reading subtitles, edits, sessions and scoring.
+// Tests for reading subtitles, edits, sessions and stats.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const SST = require("../load.js");
@@ -147,33 +147,31 @@ test("a clip near the end of a file grows backwards to full length", () => {
   assert.ok(cues[clip.to].end - cues[clip.from].start >= 10);
 });
 
-test("scoring follows each rule", () => {
-  const { scoreEvent, summarize } = SST.scoring;
-  assert.equal(scoreEvent({ type: "catch", difficulty: 3, reaction: 0, window: 2 }), 200);
-  assert.equal(scoreEvent({ type: "catch", difficulty: 3, reaction: 1, window: 2 }), 175);
-  assert.equal(scoreEvent({ type: "catch", difficulty: 3, reaction: 5, window: 2 }), 150);
-  assert.equal(scoreEvent({ type: "fix", correct: true }), 50);
-  assert.equal(scoreEvent({ type: "fix", correct: false }), 0);
-  assert.equal(scoreEvent({ type: "wrong-spot" }), -30);
-  assert.equal(scoreEvent({ type: "false-alarm" }), -20);
-  assert.equal(scoreEvent({ type: "idle-stop" }), -10);
-  assert.equal(scoreEvent({ type: "miss", difficulty: 1 }), -100);
-  assert.equal(scoreEvent({ type: "miss", difficulty: 5 }), -20);
-
+test("stats count catches and misses, and time per character", () => {
+  const { summarize } = SST.stats;
   const summary = summarize([
-    { type: "catch", kind: "sound", difficulty: 4, reaction: 1, window: 2 },
+    { type: "catch", kind: "sound", difficulty: 4, reaction: 1, window: 2, rare: true },
     { type: "fix", correct: true },
+    { type: "catch", kind: "omit", difficulty: 2, reaction: 0.5, window: 2 },
     { type: "miss", kind: "omit", difficulty: 2 },
     { type: "false-alarm" },
     { type: "idle-stop" },
-  ]);
-  assert.equal(summary.score, 225 + 50 - 80 - 20 - 10);
+  ], { seconds: 60, characters: 150 });
+  assert.equal("score" in summary, false); // no points
+  assert.equal(summary.caught, 2);
+  assert.equal(summary.missed, 1);
+  assert.equal(summary.percent, 2 / 3); // caught ÷ typos that played; false alarms don't count
+  assert.equal(summary.rareFinds, 1);
+  assert.equal(summary.perCharacter, 0.4);
   assert.equal(summary.falseAlarms, 1);
   assert.equal(summary.idleStops, 1);
-  assert.equal(summary.caught, 1);
-  assert.equal(summary.missed, 1);
-  assert.equal(summary.fixAccuracy, 1);
-  assert.deepEqual(summary.byKind, { sound: { caught: 1, missed: 0 }, omit: { caught: 0, missed: 1 } });
+  assert.equal(summary.correctFixes, 1);
+  assert.equal(summary.averageReaction, 0.75);
+  assert.deepEqual(summary.byKind, { sound: { caught: 1, missed: 0 }, omit: { caught: 1, missed: 1 } });
+  // With no typos and no lines, there is nothing to divide by.
+  const empty = summarize([]);
+  assert.equal(empty.percent, null);
+  assert.equal(empty.perCharacter, null);
 });
 
 test("clip lengths vary within the chosen range", () => {

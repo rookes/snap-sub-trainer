@@ -6,7 +6,7 @@ Each section describes what the app does, what the **prototype** does today, and
 
 ## Overview
 
-Snap Sub Trainer turns subtitle proofreading into a speed game. The player loads their own videos and trusted subtitle files. The app plays short random clips and quietly plants typos in some lines. The player stops playback when they see a mistake, clicks it, and may type the fix. The score rewards fast, accurate catches and penalizes needless stops.
+Snap Sub Trainer turns subtitle proofreading into a speed game. The player loads their own videos and trusted subtitle files. The app plays short random clips and quietly plants typos in some lines. The player stops playback when they see a mistake, taps it, and may type the fix. There is no score: the results show how many typos were caught, the share caught and the time taken.
 
 The app is meant to be open and moddable. The core knows nothing about any one language. Everything language-specific, such as which mistakes are realistic, lives in a language pack.
 
@@ -16,6 +16,8 @@ The app is meant to be open and moddable. The core knows nothing about any one l
 
 The library is the player's set of videos and subtitles (`.srt` or `.vtt`). Each subtitle file is paired with a video, and the player can change any pairing. The app suggests pairings: first by matching names, so `ep01.mp4` goes with `ep01.srt`, then by pairing the remaining files in name order. A subtitle with no video plays over a blank screen.
 
+**Samples.** New players should be able to play at once, with no files and no setup. The setup screen opens with sample cards; one tap starts a short game. The prototype's samples are four Cantonese Peppa Pig episodes from the CantoCaptions YouTube channel, with CantoCaptions' human-made subtitles kept in `prototype/sample/`. YouTube samples need a connection, and only videos whose owners allow embedding can be used.
+
 **Prototype:** files are picked from disk on every visit, in one go, over several picks, or by dropping them on the page. A small hand-written reader parses them.
 
 **Real build:** use an established subtitle parsing library, remember the library between visits, and support more formats (such as `.ass`).
@@ -24,7 +26,9 @@ The library is the player's set of videos and subtitles (`.srt` or `.vtt`). Each
 
 A session is a run of clips picked at random from the library, possibly from different files. Each clip starts and ends on line boundaries. Its length is drawn at random between the shortest and longest lengths the player chose, so clips vary. The builder then asks the typo engine for a typo in each line at the chosen typo rate, so a clip may hold no typos, one, or several. Lines left alone are shown exactly as written.
 
-**Prototype:** the player sets the number of clips, the clip length range, the typo rate, the target difficulty and which kinds of typo to use. A seed makes sessions repeatable for testing.
+**Level.** Every session has one difficulty level from 1 to 5, stored with its results. The engine favors typos near that level. Players see levels as fruits whose colors match, not numbers: Mango, Persimmon, Lychee, Cherry and Plum, from easiest to hardest. The picker shows each fruit and marks the easy and hard ends; picking one shows a one-line note on what to expect. The level's color tints every highlight in the game, and the app names it ("You played Cherry").
+
+**Prototype:** the player sets the level, and under More settings the number of clips, the clip length range, the typo rate and which kinds of typo to use. A seed makes sessions repeatable for testing.
 
 ## Typo engine
 
@@ -83,11 +87,13 @@ A language pack teaches the engine which mistakes are realistic in one language.
 
 ## Player
 
-The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. A subtitle file without a video plays over a blank screen on a timer, which is handy for testing.
+The player shows each clip with its own subtitle layer instead of the browser's built-in one. This lets the app change the text and edit it in place. It plays local videos, YouTube videos (through YouTube's embedded player, with the subtitles drawn over it), or subtitles alone on a timer.
 
-**Clips.** A counter at the top shows which clip is playing. By default a clip stops at its end and waits for the player to confirm before the next one starts; automatic advance is an option. The player can skip the rest of a clip at any time.
+**Show, don't tell.** The play screen is a game, so it uses as little text as possible. Controls are icons with spoken labels. Progress is a row of dots, one per clip. Outcomes are shown with strokes and sounds rather than messages. A one-line tip appears only on a player's first stop. Numbers stay off the play screen.
 
-**Lines.** By default the player can jump to the previous or next line, or to any line in the clip from a strip below the video. Harder modes can turn this off. A typo counts as missed once playback has passed its line by a second, whether by playing or by jumping ahead.
+**Clips.** By default a clip stops at its end and waits before the next one starts; automatic advance is an option. The player can skip the rest of a clip at any time.
+
+**Lines.** By default the player can jump to the previous or next line, or to any line from a strip of marks below the video. Harder modes can turn this off. A typo counts as missed once playback has passed its line by a second.
 
 **Real build:** keep all of the above. These were the main lessons of the prototype.
 
@@ -111,9 +117,9 @@ The game must be fully playable on a phone. Every design decision is checked on 
 
 **Layout.** Screens are designed for a phone first.
 
-- **Portrait:** the video spans the width, the clip counter and score sit above it, and a thumb-sized control bar (Previous line, Stop or Resume, Next line, Submit) sits below it.
+- **Portrait:** the video spans the width, progress sits above it, and a thumb-sized control bar (Previous line, Stop or Resume, Next line, Submit) sits below it.
 - **Landscape:** the video fills the height, and the controls move to a side column.
-- **Fullscreen:** a Fullscreen button turns the phone to landscape where the system allows it.
+- **Fullscreen:** the whole app goes fullscreen, so every screen still scrolls, with the landscape layout. Phones turn to landscape where allowed.
 - **While editing:** the edited subtitle stays visible above the keyboard.
 
 **Touch.** Tapping the subtitle works like a click: it stops the video and selects that character. Tapping the video stops or resumes it. Swiping left or right on the video jumps to the previous or next line, when jumping is allowed. Hints about keys are hidden on devices without a keyboard.
@@ -124,7 +130,7 @@ The game must be fully playable on a phone. Every design decision is checked on 
 
 - Text contrast is at least 4.5:1.
 - Every control has a label and a visible focus ring.
-- Feedback and score changes are announced to screen readers.
+- Feedback is announced to screen readers.
 - Keyboard-only play still works on a computer.
 
 An automated check (axe) runs in the browser tests.
@@ -133,7 +139,7 @@ An automated check (axe) runs in the browser tests.
 
 ## On-screen keyboard
 
-Players without a keyboard for their language can type fixes on an on-screen keyboard. The keyboard frame is part of the core: keys, a row of candidates, Backspace, Space (choose the first candidate), Enter (submit) and a key to switch back to the system keyboard. While it is open, the phone's own keyboard stays hidden. Typed text goes through the same editing path as any other typing, so judging is unchanged.
+Players without a keyboard for their language can type fixes on an on-screen keyboard. The keyboard frame is part of the core: keys, a row of candidates with ‹ and › to page back and forward, Backspace, Space (choose the first candidate), Enter (submit) and a key to switch back to the system keyboard. While it is open, the phone's own keyboard stays hidden. Typed text goes through the same editing path as any other typing, so judging is unchanged.
 
 Each language pack can supply an **input method**: it loads on demand, takes key presses, and returns what has been typed so far, the candidates, and any text to insert. Packs without one use the system keyboard.
 
@@ -149,7 +155,7 @@ Players can style the subtitles to suit their eyes and screen. They choose the f
 
 Editing happens on the video itself, in the subtitle line. Space, the Stop button or clicking the subtitle pauses playback; clicking always pauses, whether or not the click was on a typo. The line then becomes editable. A clicked character is highlighted for editing, but the player can move to and change any other characters too.
 
-The player finishes with Enter. Only then does the app judge the edit. A change that touches the typo is a catch, and a change that restores the original line also earns the fix bonus. Selecting the typo without typing anything also counts as a catch. Changing a correct part of the line, or a correct line, costs points. Esc undoes the edits so far. Enter is ignored while an input method is still composing.
+The player finishes with Enter or ✓, or simply moves on: resuming, jumping to another line, skipping or ending with a changed line confirms it. Only then does the app judge the edit. A change that touches the typo is a catch, and one that restores the original line is also a correct fix. Selecting the typo without typing anything also counts as a catch. Changing a correct part of the line is a wrong spot; changing a correct line is a false alarm. Esc undoes the edits so far. Enter is ignored while an input method is still composing.
 
 ## Modes
 
@@ -159,20 +165,24 @@ A mode is a set of rules for one game. Modes share the library, the player and t
 
 **Planned:** harder typo-catch modes (for example, no jumping between lines) and particle guess, where sentence-final particles are hidden until the player guesses them.
 
-## Scoring
+## Stats
 
-Scoring rewards quick, accurate catches. Every value below is tunable in one place.
+There are no points: point values were arbitrary and meant nothing to players. Each session records simple counts and times instead.
 
-- **Catch:** 50 points times the difficulty, plus a speed bonus of up to 50 points.
-- **Correct fix:** +50.
-- **Wrong spot** (an edit that misses the typo in a line that has one): −30. The player may try again.
-- **False alarm** (an edit to a correct line): −20.
-- **Idle stop** (pausing, then resuming without an edit): −10.
-- **Missed typo:** −20 times (6 minus difficulty), so missing an easy typo costs more than missing a hard one.
+- **Caught** and **missed** typos, and the **percent caught** (caught ÷ typos that played).
+- **Time spent** playing (stopped time included, loading and waiting between clips left out), and **time per character**: time spent ÷ characters in the lines that played.
+- **Wrong spots**, **false alarms**, **idle stops** and **correct fixes**, shown in less detail.
+- For later tuning, every event is logged with its typo's kind, difficulty and rule, and the reaction time.
+
+A **rare find** is a catch at least one level harder than the session's level (4.8 or more at Plum). It plays a special stroke, in the next level's color (gold at Plum), and a sound at once.
+
+**Time per line.** Time spent is split among the lines: each line gets the time while it is on screen or stopped on, plus any gap after it. The parts add up to the total.
 
 ## Results
 
-The results screen shows the total score, catches and misses by kind and difficulty, wrong spots, false alarms, idle stops, average reaction time and fix accuracy. It then lists each clip, covering only the part that actually played. For each clip it shows every line with a typo or an edit: the original, what was shown, what the player typed and the outcome. Skipped clips are marked.
+The results screen is mostly pictures. A large percent caught sits on a stroke in the session's color, with its name. Below it, each typo that played is one brush mark: in color if caught, grey if missed, with rare finds marked. Time spent and time per character are shown small.
+
+Every line that played is listed as it should read, with its time spent drawn as a short bar. Lines with typos have the typo's characters marked and a ✓ or ✗. Details adds only what the screen doesn't already show: wrong spots, false alarms, idle stops, fixes and reaction time (counts of zero are left out), then each typo's kind, how hard it was (as a fruit) and the change, with what the player typed if their fix was wrong.
 
 **Export JSON** saves the full log. These logs are how difficulty ratings will be tuned.
 
@@ -186,9 +196,9 @@ The game should feel calm, with big brush strokes as the one flourish. Looks com
 
 The screens announce events with `SST.fx.play(event, details)`: catch, fix, wrong spot, false alarm, miss, clip end and results. The theme decides what to draw and play.
 
-**Ink**, the first theme, looks like brush on rice paper: paper, ink and stone grey, with seal vermilion for success. Dark mode follows the device, and the video area stays dark in both. Headings use the system serif and controls the system sans, since Chinese web fonts are several MB.
+**Ink**, the first theme, looks like brush on rice paper: paper, ink and stone grey, with the level's color for success. Dark mode follows the device; the video area stays dark. Headings use the system serif and controls the system sans, since Chinese web fonts are several MB.
 
-Strokes are drawn with perfect-freehand (MIT), which turns a tapered, curved path into a filled shape, roughened by a noise filter. Each is revealed in about 350 ms, and no two are alike. On a catch, the subtitle's box fades, a vermilion stroke sweeps behind the text and the points land in a seal. A correct fix adds a flick underneath; a mistake gets a grey dab and a shake.
+Strokes are drawn with perfect-freehand (MIT) and roughened by a noise filter. Each is revealed in about 350 ms, and no two are alike. On a catch, the subtitle's box fades, a stroke in the level's color sweeps behind the text and a seal lands. A rare find adds a cross-stroke in another color, ink spatter and a bell. A correct fix adds a flick underneath; a mistake gets a grey dab and a shake.
 
 **Motion.** Feedback lasts at most 400 ms and never blocks input. The Effects setting (Full, Reduced or Off) is on the setup screen; Reduced, or the device's reduced-motion setting, shows strokes without movement.
 

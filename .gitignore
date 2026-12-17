@@ -30,8 +30,6 @@ desktop.ini
 *.mp3
 *.wav
 data/
-# ...except the small sample video, so the published app can be tried at once
-!prototype/sample/sample.mp4
 
 
 # Exported play logs

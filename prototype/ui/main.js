@@ -31,13 +31,25 @@ $("skipClip").addEventListener("click", skipClip);
 $("quit").addEventListener("click", showResults);
 $("prevLine").addEventListener("click", prevLine);
 $("fullscreen").addEventListener("click", toggleFullscreen);
+
+// Side layout: the video fills the height and the controls sit beside it. Used on short
+// landscape screens (phones turned sideways) and in fullscreen on a wide screen.
+const shortLandscape = matchMedia("(orientation: landscape) and (max-height: 600px)");
+function updateLayout() {
+  const wide = innerWidth > innerHeight;
+  document.body.classList.toggle("sideLayout", shortLandscape.matches || (!!document.fullscreenElement && wide));
+}
+shortLandscape.addEventListener("change", updateLayout);
+document.addEventListener("fullscreenchange", updateLayout);
+addEventListener("resize", updateLayout);
+updateLayout();
 $("nextLine").addEventListener("click", nextLine);
 $("strip").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-line]");
   if (b) jumpTo(Number(b.dataset.line));
 });
 $("again").addEventListener("click", () => startSession({ ...state.settings, seed: undefined }));
-$("setupAgain").addEventListener("click", () => { show("setup"); $("appearance").open = true; });
+$("setupAgain").addEventListener("click", () => show("setup"));
 $("export").addEventListener("click", exportResults);
 for (const id of Object.values(LOOK_FIELDS)) $(id).addEventListener("input", readLook);
 $("effects").addEventListener("change", readPrefs);
@@ -112,19 +124,25 @@ $("stage").addEventListener("pointerup", (e) => {
 });
 
 // Fullscreen play. Phones also turn to landscape where the browser allows it.
+// The whole page goes fullscreen, not just the play screen, so the results and setup screens
+// still scroll if the player finishes or quits while in fullscreen.
 function toggleFullscreen() {
   if (document.fullscreenElement) return document.exitFullscreen();
-  $("play").requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
+  document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape")).catch(() => {});
 }
 
-// A short sample video and subtitles that ship with the app, to try it without your own files.
-$("trySample").addEventListener("click", async () => {
-  try {
-    const get = async (name, type) => new File([await (await fetch("sample/" + name)).blob()], name, { type });
-    await addFiles([await get("sample.mp4", "video/mp4"), await get("sample.srt", "text/plain")]);
-  } catch {
-    $("startNote").textContent = "The sample could not be loaded. Check your connection.";
-  }
+// Sample cards and the level swatches.
+$("samples").addEventListener("click", (e) => {
+  const card = e.target.closest("[data-sample]");
+  if (card) playSample(Number(card.dataset.sample));
+});
+$("levels").addEventListener("change", pickLevel);
+
+// The subtitle style panel opens over the play screen from the Aa button.
+$("styleToggle").addEventListener("click", () => {
+  const open = document.body.classList.toggle("styleOpen");
+  $("styleToggle").setAttribute("aria-expanded", String(open));
+  if (open) $("appearance").open = true;
 });
 
 // The installable app: an offline cache of the app's own files (never the player's videos),
@@ -146,9 +164,12 @@ $("install").addEventListener("click", async () => {
   $("install").hidden = true;
 });
 
-// On small screens, the subtitle style panel starts closed to keep the setup short.
-if (matchMedia("(max-width: 600px)").matches) $("appearance").open = false;
+// Buttons that are icons get their pictures here.
+for (const b of document.querySelectorAll("button[data-icon]")) setIcon(b, b.dataset.icon);
+$("appearance").open = false;
 
 setLookControls(loadLook());
 loadPrefs();
+fillLevels();
+fillSamples();
 fillPacks();

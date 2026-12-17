@@ -75,6 +75,13 @@ const RECIPES = {
   },
   // A soft, low thud.
   miss: (out, at) => tone(out, { at, freq: 95, to: 50, peak: 0.35, decay: 0.2 }),
+  // A rare find: a quick run of four rising bell notes.
+  rare: (out, at) => {
+    [1046.5, 1318.5, 1568, 2093].forEach((f, i) => {
+      tone(out, { at: at + i * 0.07, freq: f, peak: 0.13, decay: 0.5 + i * 0.15 });
+      tone(out, { at: at + i * 0.07, freq: f * 2.76, peak: 0.03, decay: 0.2 });
+    });
+  },
   // A small bell: a few partials that fade at different speeds.
   bell: (out, at) => {
     tone(out, { at, freq: 880, peak: 0.16, decay: 1.4 });

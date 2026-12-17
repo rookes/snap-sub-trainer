@@ -49,3 +49,32 @@ test("fixing a typo with the Jyutping keypad", async ({ page }, info) => {
   await expect(page.locator("#keypad")).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("the keypad pages through candidates both ways", async ({ page }, info) => {
+  const touch = !!info.project.use.hasTouch;
+  const press = (sel) => (touch ? page.tap(sel) : page.click(sel));
+  const errors = await open(page);
+  await page.setInputFiles("#files", sample);
+  await useTestClock(page);
+  await page.evaluate(() => startSession({ ...readSettings(), pack: "cantonese", clips: 1, minSeconds: 12, maxSeconds: 12,
+    typoRate: 0.5, target: null, kinds: null, seed: 3, allowJump: true, autoNext: false }));
+  await page.waitForFunction(() => state.session && state.mode === "playing");
+  await advance(page, "state.shown");
+  await page.evaluate(() => stop());
+  if (!touch) await page.click("#keypadToggle");
+  await expect(page.locator("#keypad .preedit")).not.toHaveText("Loading…", { timeout: 20000 });
+
+  // "si" has many readings, so there is more than one page.
+  for (const k of "si") await press(`#keypad [data-key="${k}"]`);
+  const first = () => page.locator("#keypad .cand[data-pick]").first().textContent();
+  await expect(page.locator("#keypad .cand.more")).toBeVisible();
+  await expect(page.locator("#keypad .cand.less")).toHaveCount(0);
+  const page1 = await first();
+  await press("#keypad .cand.more");
+  await expect(page.locator("#keypad .cand.less")).toBeVisible();
+  await expect.poll(first).not.toBe(page1);
+  await press("#keypad .cand.less");
+  await expect.poll(first).toBe(page1);
+  await expect(page.locator("#keypad .cand.less")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

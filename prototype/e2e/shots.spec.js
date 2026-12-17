@@ -31,9 +31,30 @@ for (const [size, options] of Object.entries(sizes)) {
       await page.evaluate(() => { sub.textContent = state.shown.original; submitEdit(); });
       await page.waitForTimeout(500); // let the brush stroke finish
       await page.screenshot({ path: out(`${size}-4-caught`) });
+      // Play on a while, so the results have several lines, then open the details.
+      await page.evaluate(() => resume());
+      await advance(page, "state.mode !== 'playing' || player.time() > clip().start + 10", 200);
       await page.evaluate(() => showResults());
+      await page.click("#details summary");
       await page.waitForTimeout(500);
       await page.screenshot({ path: out(`${size}-5-results`), fullPage: size !== "landscape" });
+    });
+
+    test(`sample and rare find (${size})`, async ({ page }) => {
+      await open(page);
+      await page.evaluate(() => { $("seed").value = "1"; }); // the same typos every time
+      await page.locator(".sample").first().click();
+      await page.waitForFunction(() => state.mode === "playing" && window.__yt);
+      await page.evaluate(() => { window.__advance = (dt) => __yt.advance(dt); });
+      await advance(page, "state.shown && state.shown.edit");
+      // On desktop, show Plum (the top level), where a rare find is gold with a passing shine.
+      if (size === "desktop") await page.evaluate(() => { state.settings.target = 5; useLevel(5); });
+      await page.evaluate(() => { stop(); state.shown.edit.difficulty = 5; sub.textContent = state.shown.original; submitEdit(); });
+      await page.waitForTimeout(size === "desktop" ? 1500 : 600); // mid-shine on desktop
+      await page.screenshot({ path: out(`${size}-4b-rare`) });
+      await page.evaluate(() => showResults());
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: out(`${size}-5b-sample-results`), fullPage: size !== "landscape" });
     });
 
     test(`keypad (${size})`, async ({ page }) => {
@@ -69,7 +90,7 @@ test.describe("gallery", () => {
   }
 
   // Frame strips of each game event, as the game draws them, in light and dark.
-  for (const event of ["catch", "wrong-spot", "false-alarm", "results"]) {
+  for (const event of ["catch", "rare", "wrong-spot", "false-alarm", "results"]) {
     test(`event ${event}`, async ({ page }) => {
       await page.setViewportSize(sizes.phone.viewport);
       for (const t of [0, 100, 200, 400]) {

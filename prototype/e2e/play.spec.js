@@ -87,7 +87,7 @@ test("line jumps, skipping and the report", async ({ page }, info) => {
   await advance(page, "state.mode === 'between' || (state.mode === 'playing' && state.clipIndex === 1)");
   if (await page.evaluate(() => state.mode === "between")) await press("#next");
   await advance(page, "state.mode === 'playing' && state.clipIndex === 1 && player.time() > clip().start + 3");
-  await expect(page.locator("#clipLabel")).toContainText("2");
+  await expect(page.locator("#clipDots")).toHaveAttribute("aria-label", "Clip 2 of 3");
   await press("#quit");
 
   await expect(page.locator("#results")).toBeVisible();
@@ -113,5 +113,67 @@ test("desktop keys: Space stops, arrows move, Enter submits", async ({ page }, i
   expect(await page.evaluate(() => state.stop.line.index)).toBe(at - 1);
   await page.keyboard.press("Space");
   expect(await page.evaluate(() => state.mode)).toBe("playing");
+  expect(errors).toEqual([]);
+});
+
+test("leaving a changed line submits it, and line times add up to the session", async ({ page }, info) => {
+  const touch = !!info.project.use.hasTouch;
+  const press = (sel) => (touch ? page.tap(sel) : page.click(sel));
+  const errors = await start(page);
+
+  // Fix a typo, then play on without pressing Enter: the fix still counts.
+  await advance(page, "state.mode === 'playing' && state.shown && state.shown.edit");
+  await press("#playPause");
+  const original = await page.evaluate(() => state.shown.original);
+  await page.evaluate((text) => { sub.textContent = text; }, original);
+  await press("#playPause");
+  expect(await events(page)).toEqual(["catch", "fix"]);
+  expect(await page.evaluate(() => state.mode)).toBe("playing");
+
+  // Change a clean line, then jump to the next line: that is a false alarm.
+  await advance(page, "state.mode === 'playing' && state.shown && !state.shown.edit && !state.shown.outcome && player.time() > state.shown.start + 0.3");
+  await press("#playPause");
+  await page.evaluate(() => { sub.textContent = "x" + sub.textContent; });
+  const at = await page.evaluate(() => state.stop.line.index);
+  await press("#nextLine");
+  await advance(page, "state.mode === 'stopped' && !state.jumping", 20);
+  expect(await page.evaluate((at) => state.events.filter((e) => e.type === "false-alarm").map((e) => e.line), at)).toEqual([at]);
+  expect(await page.evaluate(() => state.stop.line.index)).toBe(at + 1);
+  await page.waitForTimeout(300); // time spent stopped counts too
+  await press("#quit");
+
+  // Every line that played is listed with its time, and the times add up to the total.
+  await expect(page.locator("#results")).toBeVisible();
+  const { lines, sum, spent } = await page.evaluate(() => {
+    const played = playedClips().flatMap((c) => c.played);
+    return { lines: played.length, sum: played.reduce((n, l) => n + (l.time || 0), 0), spent: state.timer.spent };
+  });
+  await expect(page.locator("#clipReports .spent")).toHaveCount(lines);
+  expect(spent).toBeGreaterThan(300);
+  expect(Math.abs(sum - spent)).toBeLessThan(1);
+  // Details lists each typo but no longer repeats the counts above it.
+  await page.click("#details summary");
+  await expect(page.locator("#typoList li")).toHaveCount(await page.evaluate(() => playedClips().flatMap((c) => c.lines.filter((l) => l.edit)).length));
+  await expect(page.locator("#stats")).not.toContainText("Caught");
+  expect(errors).toEqual([]);
+});
+
+test("fullscreen covers the whole app, puts the controls beside the video, and results scroll", async ({ page }, info) => {
+  test.skip(!!info.project.use.hasTouch, "phones are tested in landscape in phone.spec.js");
+  const errors = await start(page);
+  await page.click("#fullscreen");
+  await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
+  await expect(page.locator("body")).toHaveClass(/sideLayout/);
+  // The video fills the screen's height.
+  expect(await page.evaluate(() => $("stage").getBoundingClientRect().height / innerHeight)).toBeGreaterThan(0.9);
+  await page.click("#quit");
+  await expect(page.locator("#results")).toBeVisible();
+  // Make the results longer than the screen, then check the page scrolls.
+  await page.evaluate(() => { for (let i = 0; i < 40; i++) $("clipReports").insertAdjacentHTML("beforeend", "<li>…</li>"); });
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.locator("body")).not.toHaveClass(/sideLayout/);
   expect(errors).toEqual([]);
 });

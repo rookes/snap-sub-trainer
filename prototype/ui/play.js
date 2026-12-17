@@ -11,13 +11,27 @@ async function loadClip() {
   const c = clip();
   const track = state.tracks.find((t) => t.name === c.file);
   c.started = true;
-  $("clipLabel").textContent = `Clip ${state.clipIndex + 1} of ${state.session.clips.length}`;
-  $("fileLabel").textContent = c.file;
+  updateDots();
   state.mode = "loading";
   state.stop = null;
   feedback("");
   renderLine(null);
-  if (track.video) {
+  if (player === youtube.player && !track.youtube) player.pause();
+  if (track.youtube) {
+    dub.active = false;
+    dub.audio.pause();
+    video.pause();
+    $("youtubeBox").hidden = false;
+    try {
+      await youtube.load(track.youtube);
+    } catch {
+      feedback("YouTube could not be reached.");
+      $("blank").hidden = false;
+      $("youtubeBox").hidden = true;
+      return endClip();
+    }
+    player = youtube.player;
+  } else if (track.video) {
     if (!state.urls.has(track.name)) state.urls.set(track.name, URL.createObjectURL(track.video));
     const url = state.urls.get(track.name);
     if (video.src !== url) {
@@ -33,13 +47,24 @@ async function loadClip() {
     player = clockPlayer;
   }
   video.hidden = !track.video;
-  $("blank").hidden = !!track.video;
+  $("youtubeBox").hidden = !track.youtube;
+  $("blank").hidden = !!(track.video || track.youtube);
   await player.seek(Math.max(0, c.start - LEAD_IN));
   play();
   prepareNextDub();
+  // Browsers may refuse to start a YouTube video without a tap. If so, wait for one on ▶.
+  if (track.youtube) {
+    setTimeout(() => {
+      if (state.mode === "playing" && player === youtube.player && !player.playing()) {
+        stop();
+        state.stop.acted = true;
+      }
+    }, 2500);
+  }
 }
 
 function play() {
+  timing(true);
   state.mode = "playing";
   state.stop = null;
   setEditing(false);
@@ -52,6 +77,7 @@ function play() {
 
 function tick() {
   if (state.mode !== "playing") return;
+  credit();
   const t = player.time();
   if (player === videoPlayer) keepDubInStep();
   progress(t);
@@ -76,17 +102,19 @@ function missLine(line) {
   line.outcome = "missed";
   record({ type: "miss", kind: line.edit.kind, difficulty: line.edit.difficulty }, line);
   SST.fx.play("miss");
+  feedback("Missed a typo.");
 }
 
 function endClip() {
+  timing(false);
   player.pause();
   state.mode = "between";
   renderLine(null);
   updateControls();
   updateStrip();
   const last = state.clipIndex === state.session.clips.length - 1;
-  $("next").textContent = (last ? "See results" : "Next clip") + hint(" (Enter)", "");
-  feedback("Clip finished.", "info");
+  setIcon($("next"), "arrow", (last ? "See results" : "Next clip") + hint(" (Enter)", ""));
+  feedback("Clip finished.");
   SST.fx.play("clip-end");
   if (state.settings.autoNext) setTimeout(() => { if (state.mode === "between") nextClip(); }, 1500);
 }
@@ -96,6 +124,7 @@ function endClip() {
 function closeClip(skipped) {
   const c = clip();
   if (state.mode === "stopped" && !state.stop.acted) record({ type: "idle-stop" }, state.stop.line);
+  timing(false);
   player.pause();
   c.skipped = skipped && c.reached < c.end;
   for (const line of c.lines) if (line.edit && !line.outcome && line.start <= c.reached) missLine(line);
@@ -109,6 +138,7 @@ function nextClip() {
 
 function skipClip() {
   if (!["playing", "stopped", "between"].includes(state.mode)) return;
+  commitPending();
   closeClip(true);
   nextClip();
 }
@@ -126,7 +156,7 @@ function renderLine(line, { force = false, answer = null } = {}) {
   chars(textOf(line)).forEach((ch, i) => {
     if (ch === "\n") return sub.append("\n");
     const span = document.createElement("span");
-    span.className = "ch" + (answer && i >= answer.from && i < answer.to ? " answer" : "");
+    span.className = "ch" + (answer && i >= answer.from && i < answer.to ? " hit" : "");
     span.dataset.i = i;
     span.textContent = ch;
     sub.append(span);
@@ -153,6 +183,7 @@ function lineAt(t) {
 
 function stop(clickedIndex = null) {
   if (state.mode !== "playing") return;
+  credit();
   player.pause();
   const t = player.time();
   const line = clickedIndex != null ? state.shown : lineAt(t);
@@ -164,6 +195,7 @@ function stop(clickedIndex = null) {
 
 // Show a line paused and ready to edit.
 function focusLine(line) {
+  credit(); // time so far belongs to the line that was on screen
   const st = state.stop;
   st.line = line;
   st.locked = !line || line.outcome === "caught";
@@ -171,9 +203,9 @@ function focusLine(line) {
   setEditing(!!line && !st.locked);
   updateControls();
   updateStrip();
-  if (!line) feedback(hint("No line on screen. Press Space to resume.", "No line on screen. Tap Resume."), "info");
-  else if (st.locked) feedback(hint("This line was already fixed. Press Space to resume.", "This line was already fixed. Tap Resume."), "info");
-  else feedback(hint("Click the mistake or type a fix, then press Enter. Esc undoes your edits. Space resumes.", "Tap the mistake or type a fix, then tap Submit."), "info");
+  if (!line) feedback("No line on screen.");
+  else if (st.locked) feedback("This line is already fixed.");
+  else { feedback("Stopped. Find the typo."); firstTip(); }
 }
 
 function selectChar(index) {
@@ -210,13 +242,17 @@ function submitEdit() {
     st.locked = true;
     renderLine(line, { force: true, answer: line.edit && { from: line.edit.start, to: line.edit.start + chars(line.edit.replacement).length } });
     setEditing(false);
-    feedback("Too late: this typo was already counted as missed.", "bad");
+    feedback("Too late: this typo was already missed.");
+    SST.fx.play("false-alarm", { el: sub });
+    updateControls();
     return showAnswer(line);
   }
   const selected = selectedRange();
   const verdict = judgeEdit({ original: line.original, shown: textOf(line), edit: line.outcome ? null : line.edit }, edited, selected);
   if (verdict.result === "none") {
-    return feedback(hint("Click or select the mistake, or type a fix, then press Enter.", "Tap or select the mistake, or type a fix, then tap Submit."), "info");
+    // Nothing chosen or changed yet: nudge the line instead of explaining.
+    SST.fx.play("nudge", { el: sub });
+    return feedback("Choose or change part of the line first.");
   }
   (line.attempts ||= []).push({ text: edited, result: verdict.result });
   st.acted = true;
@@ -227,33 +263,35 @@ function submitEdit() {
     line.reaction = st.navigated || line.replayed ? window : Math.max(0, st.at - line.start);
     line.fixed = verdict.fixed;
     if (verdict.fixed !== null) line.typed = edited;
-    const points = record({ type: "catch", kind: line.edit.kind, difficulty: line.edit.difficulty, reaction: line.reaction, window }, line);
-    let message = `Caught! +${points} (${line.edit.kind}, difficulty ${line.edit.difficulty}).`;
+    const rare = rareFind(line.edit.difficulty, state.settings.target);
+    line.rare = rare;
+    record({ type: "catch", kind: line.edit.kind, difficulty: line.edit.difficulty, reaction: line.reaction, window, rare }, line);
+    let message = rare ? "Rare find!" : "Caught!";
     if (verdict.fixed !== null) {
-      const bonus = record({ type: "fix", correct: verdict.fixed }, line);
-      message += verdict.fixed ? ` Correct fix +${bonus}.` : " The fix wasn't quite right.";
+      record({ type: "fix", correct: verdict.fixed }, line);
+      message += verdict.fixed ? " Correct fix." : " The fix wasn't quite right.";
     }
     st.locked = true;
     renderLine(line, { force: true, answer: { from: line.edit.start, to: line.edit.end } });
     setEditing(false);
-    SST.fx.play("catch", { el: sub, points, difficulty: line.edit.difficulty });
+    SST.fx.play("catch", { el: sub, difficulty: line.edit.difficulty, level: state.settings.target || DEFAULT_LEVEL, rare });
     if (verdict.fixed !== null) SST.fx.play("fix", { el: sub, from: line.edit.start, to: line.edit.end, correct: verdict.fixed });
-    feedback(message + hint(" Press Space to resume.", " Tap Resume to go on."), "good");
+    feedback(message);
     showAnswer(line);
   } else if (verdict.result === "wrong-spot") {
-    const points = record({ type: "wrong-spot" }, line);
+    record({ type: "wrong-spot" }, line);
     const spot = selected && selected.to > selected.from ? selected : firstDifference(textOf(line), edited);
     renderLine(line, { force: true });
     sub.focus();
     SST.fx.play("wrong-spot", { el: sub, ...spot });
-    feedback(`That part was right. ${points}. ` + hint("Try again, or press Esc then Space to resume.", "Try again, or tap Resume."), "bad");
+    feedback("That part was right. Try again.");
   } else {
-    const points = record({ type: "false-alarm" }, line);
+    record({ type: "false-alarm" }, line);
     st.locked = true;
     renderLine(line, { force: true });
     setEditing(false);
     SST.fx.play("false-alarm", { el: sub });
-    feedback(`This line was already correct. ${points}. ` + hint("Press Space to resume.", "Tap Resume."), "bad");
+    feedback("This line was already correct.");
   }
   updateControls();
   updateStrip();
@@ -269,7 +307,9 @@ function firstDifference(a, b) {
 
 function showAnswer(line) {
   $("answer").hidden = false;
-  $("answer").innerHTML = `Original: <b>${escape(line.original)}</b> · Shown: ${escape(line.shown)} <span class="muted">(${escape(describe(line.original, line.edit))}; ${escape(line.edit.note)})</span>`;
+  // Just the change, small: what was shown, struck through, and what it should be.
+  const e = line.edit, was = chars(line.shown).slice(e.start, e.start + chars(e.replacement).length).join(""), is = chars(line.original).slice(e.start, e.end).join("");
+  $("answer").innerHTML = `<s>${escape(was) || "&nbsp;"}</s> → <b>${escape(is) || "∅"}</b>`;
 }
 
 // Esc: undo edits; if there were none, leave the line so Space resumes.
@@ -284,14 +324,20 @@ function undoEdits() {
   }
 }
 
+// Leaving a line that was changed but not submitted (by playing on, jumping, skipping or
+// quitting) submits the change, as if the player had pressed Enter.
+function commitPending() {
+  const st = state.stop;
+  if (state.mode !== "stopped" || !st || !st.line || st.locked) return;
+  if (sub.textContent !== textOf(st.line)) submitEdit();
+}
+
 function resume() {
   if (state.mode !== "stopped") return;
-  if (!state.stop.acted) {
-    const points = record({ type: "idle-stop" }, state.stop.line);
-    feedback(`Stopped without an edit. ${points}`, "bad");
-  } else {
-    feedback("");
-  }
+  commitPending();
+  if (!state.stop.acted) record({ type: "idle-stop" }, state.stop.line);
+  $("tip").hidden = true;
+  feedback("");
   play();
 }
 
@@ -313,6 +359,8 @@ async function jumpTo(index) {
   const lines = clip().lines;
   const line = lines[Math.max(0, Math.min(lines.length - 1, index))];
   if (state.mode === "between") state.stop = { acted: true };
+  commitPending();
+  credit();
   const wasPlaying = state.mode === "playing";
   // Lines played before and now seen again earn no speed bonus.
   for (const l of lines) if (l.start >= line.start && l.start < clip().reached) l.replayed = true;
@@ -339,7 +387,7 @@ function updateStrip() {
   const cur = state.mode === "stopped" && state.stop.line ? state.stop.line : state.shown;
   const html = c.lines.map((l, i) => {
     const cls = [l === cur ? "current" : "", l.start > c.reached ? "unreached" : "", l.outcome || ""].join(" ");
-    return `<button class="${cls}" data-line="${i}" title="${l.start.toFixed(1)} s">${i + 1}</button>`;
+    return `<button class="${cls}" data-line="${i}" aria-label="Line ${i + 1}${l.outcome ? ", " + l.outcome : ""}"></button>`;
   }).join("");
   if ($("strip").innerHTML !== html) $("strip").innerHTML = html;
 }

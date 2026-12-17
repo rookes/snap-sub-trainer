@@ -65,6 +65,17 @@ const STYLE = {
 };
 
 let filters = 0;
+// A gradient for `sheen`: the stroke's color with a pale band that slides across it (SVG's own
+// animation, so it needs no script while it runs).
+function shine(svg, color, w) {
+  const id = `ink-s${++filters}`;
+  svg.insertAdjacentHTML("afterbegin", `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${-w * 0.25}" x2="${w * 0.25}" y1="0" y2="0">` +
+    `<stop offset="0" stop-color="${color}"/><stop offset=".42" stop-color="${color}"/><stop offset=".5" stop-color="var(--ink-gold-shine, #fff)"/>` +
+    `<stop offset=".58" stop-color="${color}"/><stop offset="1" stop-color="${color}"/>` +
+    `<animateTransform attributeName="gradientTransform" type="translate" values="${-w * 0.3} 0; ${w * 1.3} 0; ${w * 1.3} 0" keyTimes="0; .45; 1" dur="2.8s" repeatCount="indefinite"/>` +
+    `</linearGradient></defs>`);
+  return id;
+}
 // Make the noise filter that gives a stroke its brushed edge. `dry` adds streaks of
 // paper showing through, like a brush running out of ink.
 function filterFor(svg, seed, dry) {
@@ -87,8 +98,9 @@ function filterFor(svg, seed, dry) {
 
 // Draw a stroke of the given shape into a new <svg> covering box {x, y, w, h} of `parent`, behind
 // the parent's text. `reveal` is "sweep" (drawn along its length), "fade" (no movement) or "none".
+// `sheen` sends a soft band of light along the stroke every few seconds.
 // Returns the svg element and its reveal animation.
-export function stroke(parent, { shape = "sweep", x = 0, y = 0, w, h, seed = 1, color = "var(--ink-seal)", dry = false, reveal = "sweep", opacity = 1, delay = 0, duration }) {
+export function stroke(parent, { shape = "sweep", x = 0, y = 0, w, h, seed = 1, color = "var(--ink-seal)", dry = false, reveal = "sweep", opacity = 1, delay = 0, duration, sheen = false }) {
   const rnd = random(seed);
   const style = STYLE[shape];
   const pad = h * 0.6;
@@ -104,7 +116,7 @@ export function stroke(parent, { shape = "sweep", x = 0, y = 0, w, h, seed = 1, 
   });
   const path = document.createElementNS(SVG, "path");
   path.setAttribute("d", pathOf(outline));
-  path.setAttribute("fill", color);
+  path.setAttribute("fill", sheen ? `url(#${shine(svg, color, w)})` : color);
   path.setAttribute("opacity", opacity);
   path.setAttribute("filter", `url(#${filterFor(svg, seed, dry)})`);
   svg.append(path);

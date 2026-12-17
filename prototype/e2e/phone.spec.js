@@ -44,6 +44,7 @@ test.describe("on a phone", () => {
     await expectFits(page);
     const { width, height } = page.viewportSize();
     await page.setViewportSize({ width: height, height: width });
+    await expect(page.locator("body")).toHaveClass(/sideLayout/); // set before the next frame is drawn
     await expectFits(page);
     // In landscape the video fills the height, beside the controls.
     const stage = await page.locator("#stage").boundingBox();
@@ -69,8 +70,8 @@ test.describe("on a phone", () => {
     expect(await page.evaluate(() => state.stop.line.index)).toBe(at);
     await page.touchscreen.tap(top.x, top.y);
     expect(await page.evaluate(() => state.mode)).toBe("playing");
-    // Hints name buttons, not keys.
-    await expect(page.locator("#playPause")).toHaveText("Stop");
+    // Labels name buttons, not keys.
+    await expect(page.locator("#playPause")).toHaveAttribute("aria-label", "Stop");
     await expect(page.locator("#keys")).toBeHidden();
     expect(errors).toEqual([]);
   });

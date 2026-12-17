@@ -40,3 +40,27 @@ test("the pack loaded in the page offers the keypad", () => {
   assert.equal(SST.packs.cantonese.input.label, "Jyutping");
   assert.equal(SST.packs.generic.input, undefined);
 });
+
+test("candidates page forward and back, and picking uses the page shown", async () => {
+  // A made-up dictionary with 70 words read "si1", enough for three pages of 30.
+  const terms = Array.from({ length: 70 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+  const lexicon = { *words() { for (const t of terms) yield [t, [["si1"]]]; }, freq: () => 1 };
+  const engine = SST.cantonese.makeInput(lexicon).dictionaryLookup();
+  let r = await type(engine, "si1");
+  assert.deepEqual([r.candidates.length, r.more, r.less], [30, true, false]);
+  const first = r.candidates[0];
+  r = await engine.page(false);
+  assert.deepEqual([r.more, r.less], [true, true]);
+  const second = r.candidates[0];
+  assert.notEqual(second, first);
+  r = await engine.page(false);
+  assert.deepEqual([r.candidates.length, r.more, r.less], [10, false, true]);
+  r = await engine.page(false); // no page after the last
+  assert.equal(r.candidates.length, 10);
+  r = await engine.page(true);
+  assert.equal(r.candidates[0], second);
+  r = await engine.pick(0);
+  assert.equal(r.commit, second);
+  r = await engine.page(true); // nothing typed: no pages either way
+  assert.deepEqual([r.candidates, r.more, r.less], [[], false, false]);
+});

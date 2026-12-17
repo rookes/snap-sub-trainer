@@ -2,12 +2,16 @@
 const path = require("node:path");
 
 const media = (name) => path.join(__dirname, "media", name);
-const sample = path.join(__dirname, "..", "sample", "sample.srt");
+const sample = path.join(__dirname, "..", "test", "fixtures", "sample.srt");
 
-// Open the app and collect page errors, so each test can check there were none.
-async function open(page) {
+// Open the app and collect page errors, so each test can check there were none. YouTube is
+// replaced by a stand-in, so tests never need the network.
+async function open(page, { youtube = true } = {}) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("https://www.youtube.com/iframe_api", (route) =>
+    youtube ? route.fulfill({ path: path.join(__dirname, "youtube-stub.js"), contentType: "text/javascript" }) : route.abort());
+  await page.route("https://i.ytimg.com/**", (route) => route.abort());
   await page.goto("index.html");
   return errors;
 }

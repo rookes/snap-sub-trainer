@@ -33,6 +33,7 @@ test("picks the Cantonese track and the setting can override it", async ({ page 
   expect(await page.evaluate(() => audioChoice(picked.get("dual.mkv")).index)).toBe(1);
   await expect(page.locator("#fileList")).toContainText("(auto)");
 
+  await page.click("#more summary"); // the setting is under More settings
   await page.selectOption("#audioLanguage", "");
   expect(await page.evaluate(() => audioChoice(picked.get("dual.mkv")))).toBeNull();
   await page.selectOption("#audioLanguage", "ja");

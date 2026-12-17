@@ -22,16 +22,18 @@ const keypad = (() => {
       `<div class="candidates" aria-live="polite"><span class="preedit"></span><span class="list"></span></div>` +
       `<div class="row tones">${[...TONES].map((t) => key(t, t, "tone")).join("")}</div>` +
       ROWS.map((r, i) => `<div class="row">${[...r].map((c) => key(c, c)).join("")}${i === 2 ? key("⌫", "Backspace", "wide") : ""}</div>`).join("") +
-      `<div class="row">${key("ABC", "System", "wide")}${key("space", "Space", "space")}${key("Submit", "Enter", "wide primary")}</div>`;
+      `<div class="row">${key("ABC", "System", "wide")}${key("space", "Space", "space")}${key(icon("check"), "Enter", "wide primary")}</div>`;
     box.querySelector('[data-key="System"]').setAttribute("aria-label", "Use the system keyboard");
+    box.querySelector('[data-key="Enter"]').setAttribute("aria-label", "Submit");
     render();
   }
   function render() {
     if (!box.firstChild) return;
     box.querySelector(".preedit").textContent = engine ? view.preedit : "Loading…";
     box.querySelector(".list").innerHTML =
+      (view.less ? `<button type="button" class="cand page less" data-page="back" aria-label="Previous candidates">‹</button>` : "") +
       view.candidates.map((c, i) => `<button type="button" class="cand" data-pick="${i}">${escape(c)}</button>`).join("") +
-      (view.more ? `<button type="button" class="cand more" data-page="1" aria-label="More">›</button>` : "");
+      (view.more ? `<button type="button" class="cand page more" data-page="next" aria-label="More candidates">›</button>` : "");
   }
 
   // Put text in the subtitle at the caret, through the browser's own editing (so undo works
@@ -75,7 +77,7 @@ const keypad = (() => {
     if (!b) return;
     if (b.dataset.key) press(b.dataset.key);
     else if (b.dataset.pick) run(async () => apply(await engine.pick(Number(b.dataset.pick))));
-    else if (b.dataset.page) run(async () => apply(await engine.page(false)));
+    else if (b.dataset.page) run(async () => apply(await engine.page(b.dataset.page === "back")));
   });
   toggle.addEventListener("pointerdown", (e) => e.preventDefault());
   toggle.addEventListener("click", () => { wanted = true; open(); });
@@ -116,7 +118,7 @@ const keypad = (() => {
       box.innerHTML = "";
       close();
       toggle.hidden = true;
-      if (input) toggle.textContent = `${input.label} keypad`;
+      if (input) setIcon(toggle, "keyboard", `${input.label} keypad`);
     },
     // Called whenever editing starts or stops.
     editing(on) {
